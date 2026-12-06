@@ -203,7 +203,7 @@ export async function initHero(canvas) {
   if (model) {
     const ds = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
     console.info('[doll] Box3 size', ds.x.toFixed(2), ds.y.toFixed(2), ds.z.toFixed(2), 'faceYaw', FACE_YAW);
-    rig.add(prepModel(model, box.windowInner.h * 0.98, maxAniso, FACE_YAW + 0.25));
+    rig.add(prepModel(model, box.windowInner.h * 0.98, maxAniso, FACE_YAW + 0.4));
   }
   else {
     try { rig.add(prepModel(await load(newLoader(), FALLBACK_URL), 1.5, maxAniso)); }
@@ -218,7 +218,7 @@ export async function initHero(canvas) {
   let dragging = false, lastX = 0, hopY = 0, hopV = 0, squash = 0;
   const tilt = { x: 0, y: 0, tx: 0, ty: 0 };
   const heroBox = new THREE.Box3().setFromObject(box.group);
-  const viewDir = new THREE.Vector3(0.38, 0.04, 1).normalize();
+  const viewDir = new THREE.Vector3(0.62, 0.06, 1).normalize();
   function frameHero() {
     const s = heroBox.getSize(new THREE.Vector3()), c = heroBox.getCenter(new THREE.Vector3());
     camera.position.copy(c).addScaledVector(viewDir, fitDistance(s.y / 2, Math.max(s.x, s.z) / 2, camera.fov, camera.aspect, 1.18));

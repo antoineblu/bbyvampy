@@ -79,36 +79,74 @@ export function buildFigureBox(THREE) {
     ctx.fillText('1/7 scale figure ♡ series 01', 512, 222);
     return c;
   }
+  function barcode(ctx, x, y, w, h) {
+    // EAN-13 look: guard bars + pseudo-random modules, digits below
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x - 24, y - 20, w + 48, h + 86);
+    const digits = '4580590173019';
+    let seed = 7;
+    const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    const unit = w / 95;
+    ctx.fillStyle = '#3a2430';
+    let cx = x;
+    const bars = [];
+    const guard = [1, 0, 1];
+    const push = (arr, tall) => arr.forEach((b) => { if (b) bars.push([cx, tall]); cx += unit; });
+    push(guard, true);
+    for (let i = 0; i < 42; i++) push([rnd() > 0.5 ? 1 : 0], false);
+    push([0, 1, 0, 1, 0], true);
+    for (let i = 0; i < 42; i++) push([rnd() > 0.5 ? 1 : 0], false);
+    push(guard, true);
+    for (const [bx, tall] of bars) ctx.fillRect(bx, y, unit * 1.02, tall ? h + 18 : h);
+    ctx.font = '600 40px "Menlo","Courier New",monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(digits[0], x - 14, y + h + 44);
+    ctx.fillText(digits.slice(1, 7).split('').join(' '), x + w * 0.27, y + h + 44);
+    ctx.fillText(digits.slice(7).split('').join(' '), x + w * 0.73, y + h + 44);
+  }
   function sideCanvas() {
-    const w = 1024, h = 1792;
+    const w = 1024, h = 2048;
     const [c, ctx] = cv(w, h);
     const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#ffd9e7');
-    g.addColorStop(1, '#ffc2d9');
+    g.addColorStop(0, '#ffe1ec');
+    g.addColorStop(1, '#ffc6da');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = 'rgba(255,255,255,0.5)';
-    for (let y = 0; y < h; y += 128) ctx.fillRect(0, y, w, 12);
-    ctx.save();
-    ctx.translate(w / 2, h / 2);
-    ctx.rotate(-Math.PI / 2);
+    // gingham strips top and bottom like the front
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, 110); ctx.rect(0, h - 470, w, 70); ctx.clip();
+    gingham(ctx, w, h); ctx.restore();
+    // maker logo
     ctx.textAlign = 'center';
-    ctx.font = '900 150px "Arial Rounded MT Bold","Hiragino Maru Gothic ProN",sans-serif';
-    ctx.lineWidth = 18;
-    ctx.strokeStyle = '#ffffff';
-    ctx.strokeText('bbyvampy ♡', 0, 55);
     ctx.fillStyle = DEEP;
-    ctx.fillText('bbyvampy ♡', 0, 55);
+    ctx.font = '800 54px "Arial Rounded MT Bold",sans-serif';
+    ctx.fillText('bby♡works', w / 2, 200);
+    // big vertical title
+    ctx.save();
+    ctx.translate(w / 2 + 40, 880);
+    ctx.rotate(-Math.PI / 2);
+    ctx.font = '900 190px "Arial Rounded MT Bold","Hiragino Maru Gothic ProN",sans-serif';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 26; ctx.strokeStyle = '#ffffff';
+    ctx.strokeText('bbyvampy', 0, 0);
+    ctx.fillStyle = DEEP; ctx.fillText('bbyvampy', 0, 0);
+    ctx.font = '700 70px "Hiragino Maru Gothic ProN","Arial Rounded MT Bold",sans-serif';
+    ctx.lineWidth = 12; ctx.strokeText('ベビーヴァンピー', 0, -210);
+    ctx.fillStyle = INK; ctx.fillText('ベビーヴァンピー', 0, -210);
     ctx.restore();
-    bow(ctx, w / 2, 170, 1.1);
-    bow(ctx, w / 2, h - 170, 1.1);
-    for (let i = 0; i < 6; i++) {
-      ctx.fillStyle = i % 2 ? '#ffffff' : CREAM;
-      ctx.beginPath();
-      ctx.arc(120 + i * 155, 330, 22, 0, Math.PI * 2);
-      ctx.arc(120 + i * 155, h - 330, 22, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    // spec plate
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.beginPath(); ctx.roundRect(90, h - 920, w - 180, 380, 36); ctx.fill();
+    ctx.fillStyle = INK; ctx.textAlign = 'left';
+    ctx.font = '700 46px "Arial Rounded MT Bold",sans-serif';
+    ['1/7 scale · painted figure', 'series 01 · no. 001', 'height approx. 24 cm', 'PVC · ABS · lots of love'].forEach((t, i) => ctx.fillText(t, 140, h - 840 + i * 84));
+    // age mark
+    ctx.strokeStyle = INK; ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.roundRect(90, h - 380, 150, 150, 18); ctx.stroke();
+    ctx.textAlign = 'center'; ctx.font = '900 64px "Arial Rounded MT Bold",sans-serif';
+    ctx.fillText('3+', 165, h - 280);
+    ctx.font = '700 30px "Arial Rounded MT Bold",sans-serif';
+    ctx.fillText('♡ handle with love', 165, h - 190);
+    barcode(ctx, 330, h - 360, 560, 190);
     return c;
   }
   function backCanvas() {
@@ -176,8 +214,8 @@ export function buildFigureBox(THREE) {
   const sideT = tex(sideCanvas());
   for (const dir of [1, -1]) {
     const p = new THREE.Mesh(
-      new THREE.PlaneGeometry(D - 0.1, H - 0.25),
-      new THREE.MeshStandardMaterial({ map: sideT, roughness: 0.8 }),
+      new THREE.PlaneGeometry(D - 0.06, H - 0.06),
+      new THREE.MeshStandardMaterial({ map: sideT, roughness: 0.55 }),
     );
     p.rotation.y = dir * Math.PI / 2;
     p.position.set(dir * (W / 2 + 0.003), H / 2, 0);
@@ -206,11 +244,36 @@ export function buildFigureBox(THREE) {
   bandT.wrapS = bandT.wrapT = THREE.RepeatWrapping;
   bandT.repeat.set(2, 1);
   const bandMat = new THREE.MeshStandardMaterial({ map: bandT, roughness: 0.6 });
-  for (const y of [hb / 2, H - ht / 2]) {
-    const band = new THREE.Mesh(new THREE.BoxGeometry(W, Math.min(hb, ht) * 0.42, 0.02), bandMat);
+  for (const y of [hb * 0.82, H - ht / 2]) {
+    const band = new THREE.Mesh(new THREE.BoxGeometry(W, y < H / 2 ? hb * 0.2 : Math.min(hb, ht) * 0.42, 0.02), bandMat);
     band.position.set(doorX(0), y, T / 2 + 0.012);
     windowFrame.add(band);
   }
+  function footCanvas() {
+    const [c, ctx] = cv(2048, 300);
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = DEEP; ctx.textAlign = 'left';
+    ctx.font = '800 64px "Arial Rounded MT Bold",sans-serif';
+    ctx.fillText('bby\u2661works', 60, 150);
+    ctx.textAlign = 'center';
+    ctx.font = '900 92px "Arial Rounded MT Bold","Hiragino Maru Gothic ProN",sans-serif';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 18; ctx.strokeStyle = '#fff';
+    ctx.strokeText('\u30d9\u30d3\u30fc\u30f4\u30a1\u30f3\u30d4\u30fc', 1024, 130);
+    ctx.fillText('\u30d9\u30d3\u30fc\u30f4\u30a1\u30f3\u30d4\u30fc', 1024, 130);
+    ctx.font = '700 44px "Arial Rounded MT Bold",sans-serif';
+    ctx.fillStyle = INK; ctx.fillText('bbyvampy \u00b7 sweater ver.', 1024, 230);
+    ctx.fillStyle = DEEP;
+    ctx.beginPath(); ctx.roundRect(1700, 70, 290, 160, 80); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = '900 76px "Arial Rounded MT Bold",sans-serif';
+    ctx.fillText('1/7', 1845, 155);
+    return c;
+  }
+  const foot = new THREE.Mesh(
+    new THREE.PlaneGeometry(W * 0.94, W * 0.94 * 300 / 2048),
+    new THREE.MeshStandardMaterial({ map: tex(footCanvas()), transparent: true, roughness: 0.5 }),
+  );
+  foot.position.set(doorX(0), hb * 0.36, T / 2 + 0.025);
+  windowFrame.add(foot);
   const logo = new THREE.Mesh(
     new THREE.PlaneGeometry(1.2, 0.3),
     new THREE.MeshStandardMaterial({ map: tex(logoCanvas()), transparent: true, roughness: 0.5 }),
@@ -278,15 +341,33 @@ export function buildFigureBox(THREE) {
   trayMesh.castShadow = trayMesh.receiveShadow = true;
   group.add(trayMesh);
 
+  const BASE = 0.74, BASE_H = 0.07;
   const baseDisc = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.42, 0.46, 0.07, 48),
+    new THREE.BoxGeometry(BASE, BASE_H, BASE),
     new THREE.MeshPhysicalMaterial({
-      color: 0xffffff, transparent: true, opacity: 0.35,
-      roughness: 0.08, metalness: 0, clearcoat: 1, envMapIntensity: 1.2,
+      color: 0xffe6ef, transparent: true, opacity: 0.55,
+      roughness: 0.05, metalness: 0, clearcoat: 1, envMapIntensity: 1.4,
     }),
   );
-  baseDisc.position.set(0, H * OY0 + 0.035, 0.02);
+  baseDisc.position.set(0, H * OY0 + BASE_H / 2, 0.02);
+  baseDisc.castShadow = baseDisc.receiveShadow = true;
   group.add(baseDisc);
+  function basePrint() {
+    const [c, ctx] = cv(512, 512);
+    ctx.strokeStyle = 'rgba(177,60,110,0.55)'; ctx.lineWidth = 10;
+    ctx.strokeRect(26, 26, 460, 460);
+    ctx.fillStyle = 'rgba(177,60,110,0.7)'; ctx.textAlign = 'center';
+    ctx.font = '800 54px "Arial Rounded MT Bold",sans-serif';
+    ctx.fillText('bby\u2661works', 256, 470);
+    return c;
+  }
+  const baseTop = new THREE.Mesh(
+    new THREE.PlaneGeometry(BASE * 0.98, BASE * 0.98),
+    new THREE.MeshStandardMaterial({ map: tex(basePrint()), transparent: true, roughness: 0.2, depthWrite: false }),
+  );
+  baseTop.rotation.x = -Math.PI / 2;
+  baseTop.position.set(0, H * OY0 + BASE_H + 0.002, 0.02);
+  group.add(baseTop);
   const basePos = new THREE.Vector3(0, H * OY0 + 0.07, 0.02);
 
   const bowMat = new THREE.MeshPhysicalMaterial({

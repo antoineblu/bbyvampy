@@ -94,7 +94,6 @@ border:2px solid #fff;box-shadow:0 2px 0 var(--pink);
 .contents{list-style:none;margin:.9rem 0 .4rem;padding:.6rem;background:var(--milk);border:2px dotted var(--rose);border-radius:12px;font-size:.85rem}
 .contents li{margin:.15em 0}
 .contents li::before{content:"♡ ";color:var(--deep)}
-.barcode{height:44px;margin:.6rem auto .2rem;max-width:220px;background-color:#fff;border:2px solid var(--cocoa);border-radius:6px;background-image:repeating-linear-gradient(90deg,var(--cocoa) 0 2px,transparent 2px 4px,var(--cocoa) 4px 7px,transparent 7px 9px,var(--cocoa) 9px 10px,transparent 10px 14px)}
 .fine{font-size:.75rem;opacity:.85;margin:.3em 0 0}
 .mood-grid{display:grid;grid-template-columns:minmax(0,420px) 1fr;gap:1.4rem;align-items:center}
 .heart-window{
