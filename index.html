@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bbyvampy ♡ doll box</title>
+<meta name="description" content="bbyvampy doll-box profile: moods, shelves, gacha and guestbook ♡">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}
+</script>
+</head>
+<body>
+<div class="bg-bats" aria-hidden="true">
+  <span>🦇</span><span>💗</span><span>✧</span><span>🦇</span><span>💗</span><span>✧</span><span>🦇</span><span>💗</span>
+</div>
+<canvas id="trail"></canvas>
+<div id="loading" role="status">🎀 loading the doll… ♡</div>
+
+<main class="page">
+  <section class="hero dollbox" aria-label="bbyvampy collectible doll box">
+    <p class="box-band">bbyvampy ✧ series 01 ✧ limited edition</p>
+    <div class="hero-grid">
+      <div class="window">
+        <div class="window-print" aria-hidden="true">✧ ♡ ✧ ♡<br>♡ ✧ ♡ ✧<br>✧ ♡ ✧ ♡</div>
+        <canvas id="doll-canvas"></canvas>
+        <div id="webgl-fallback" hidden>
+          <p>♡ your browser said no to 3D, but the doll still loves you ♡</p>
+        </div>
+      </div>
+      <div class="label">
+        <img id="avatar" src="favicon.svg" alt="bbyvampy chibi avatar"
+          onerror="this.onerror=null;this.src='data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Cpath d=%27M32 56C18 44 6 34 6 21c0-8 6-13 13-13 6 0 11 4 13 9 2-5 7-9 13-9 7 0 13 5 13 13 0 13-12 23-26 35z%27 fill=%27%23ff8fb8%27/%3E%3Cpath d=%27M24 40l3 9 5-4zM40 40l-3 9-5-4z%27 fill=%27white%27/%3E%3C/svg%3E';">
+        <h1>bbyvampy</h1>
+        <p class="handle">@bbyvampy</p>
+        <p class="social">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.6 5.1A17.4 17.4 0 0 0 15.3 4l-.5 1a16 16 0 0 0-5.6 0L8.7 4a17.4 17.4 0 0 0-4.3 1.1C1.7 9.1 1 13 1.4 16.8A17.9 17.9 0 0 0 6.9 20l1.2-1.9c-.7-.2-1.3-.6-1.9-1l.4-.3a12.7 12.7 0 0 0 10.8 0l.4.3c-.6.4-1.2.8-1.9 1L17 20a17.9 17.9 0 0 0 5.5-3.2c.5-4.4-.7-8.2-2.9-11.7zM8.7 14.5c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2z"/></svg>
+          <span>bbyvampy ♡ dm for cake</span>
+        </p>
+        <div class="marquee" aria-label="now reading"><span id="now-reading">now reading: Itsuka na Oyako de wa Arimasu ♡ now reading: Itsuka na Oyako de wa Arimasu ♡ now reading: Itsuka na Oyako de wa Arimasu ♡&nbsp;</span></div>
+        <div class="btnrow">
+          <button id="follow-btn" type="button">follow ♡</button>
+          <button id="compare-btn" type="button">compare</button>
+        </div>
+        <ul class="contents">
+          <li>contents: 1 doll ♡</li>
+          <li>4 moods ♡ 2 tiny friends ♡</li>
+        </ul>
+        <div class="barcode" aria-hidden="true"></div>
+        <p class="fine">no. 001 · age 3+ ♡ handle with love</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="moods dollbox" aria-label="mood lockets">
+    <h2>pick a mood ♡</h2>
+    <div class="mood-grid">
+      <div class="heart-window">
+        <canvas id="bust-canvas"></canvas>
+      </div>
+      <div class="mood-side">
+        <div id="lockets">
+          <button class="locket" data-mood="0" type="button"><span class="ico" aria-hidden="true">☁</span><span>dreamy</span></button>
+          <button class="locket" data-mood="1" type="button"><span class="ico" aria-hidden="true">✧</span><span>blep ♡</span></button>
+          <button class="locket" data-mood="2" type="button"><span class="ico" aria-hidden="true">☾</span><span>sleepy</span></button>
+          <button class="locket" data-mood="3" type="button"><span class="ico" aria-hidden="true">♡</span><span>sulky</span></button>
+        </div>
+        <div id="mood-name">sleepy</div>
+        <div id="mood-status">currently: sleepy, do not disturb ☾</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="cabinet dollbox" aria-label="favorites cabinet">
+    <h2>my cabinet ♡</h2>
+    <div id="cabinet">
+      <img id="mini-1" src="favicon.svg" alt="chibi deco sticker one"
+        onerror="this.style.display='none'">
+      <img id="mini-2" src="favicon.svg" alt="chibi deco sticker two"
+        onerror="this.style.display='none'">
+      <div id="shelves"></div>
+    </div>
+  </section>
+
+  <section class="gacha dollbox" aria-label="sticker gacha">
+    <h2>sticker gacha ♡</h2>
+    <div class="machine">
+      <div class="machine-stage">
+        <svg class="gacha-svg" viewBox="0 0 240 340" width="240" height="380" role="img" aria-label="pink capsule toy machine">
+          <defs>
+            <linearGradient id="capA" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#ff8fb8"/><stop offset=".5" stop-color="#ff8fb8"/>
+              <stop offset=".5" stop-color="#fff7f0"/><stop offset="1" stop-color="#fff7f0"/>
+            </linearGradient>
+            <linearGradient id="capB" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#cfe6ff"/><stop offset=".5" stop-color="#cfe6ff"/>
+              <stop offset=".5" stop-color="#ff8fb8"/><stop offset="1" stop-color="#ff8fb8"/>
+            </linearGradient>
+            <linearGradient id="capC" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#e6dcff"/><stop offset=".5" stop-color="#e6dcff"/>
+              <stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#fff"/>
+            </linearGradient>
+          </defs>
+          <circle cx="120" cy="102" r="72" fill="rgba(255,255,255,.45)" stroke="#6b3a5a" stroke-width="5"/>
+          <ellipse class="cap" cx="92" cy="150" rx="19" ry="12" transform="rotate(-14 92 150)" fill="url(#capA)"/>
+          <ellipse class="cap" cx="128" cy="152" rx="19" ry="12" transform="rotate(10 128 152)" fill="url(#capB)"/>
+          <ellipse class="cap" cx="160" cy="146" rx="19" ry="12" transform="rotate(-6 160 146)" fill="url(#capC)"/>
+          <ellipse class="cap" cx="76" cy="132" rx="19" ry="12" transform="rotate(12 76 132)" fill="url(#capC)"/>
+          <ellipse class="cap" cx="110" cy="132" rx="19" ry="12" transform="rotate(-18 110 132)" fill="url(#capB)"/>
+          <ellipse class="cap" cx="144" cy="128" rx="19" ry="12" transform="rotate(16 144 128)" fill="url(#capA)"/>
+          <ellipse class="cap" cx="94" cy="112" rx="19" ry="12" transform="rotate(8 94 112)" fill="url(#capA)"/>
+          <ellipse class="cap" cx="128" cy="110" rx="19" ry="12" transform="rotate(-10 128 110)" fill="url(#capC)"/>
+          <ellipse class="cap" cx="158" cy="112" rx="19" ry="12" transform="rotate(20 158 112)" fill="url(#capB)"/>
+          <ellipse class="cap" cx="112" cy="90" rx="19" ry="12" transform="rotate(-22 112 90)" fill="url(#capB)"/>
+          <path d="M68 66 A62 62 0 0 1 118 32" stroke="#fff" stroke-width="10" stroke-linecap="round" fill="none" opacity=".8"/>
+          <rect x="48" y="168" width="144" height="16" rx="8" fill="#6b3a5a"/>
+          <rect x="54" y="184" width="132" height="122" rx="24" fill="#ff8fb8" stroke="#6b3a5a" stroke-width="5"/>
+          <path d="M120 222c-7-5-14-10-14-16 0-4 3-7 7-7 3 0 5 2 7 4 2-2 4-4 7-4 4 0 7 3 7 7 0 6-7 11-14 16z" fill="#fff7f0" stroke="#6b3a5a" stroke-width="2"/>
+          <rect x="88" y="286" width="64" height="26" rx="9" fill="#6b3a5a"/>
+          <ellipse cx="120" cy="288" rx="22" ry="7" fill="#2c1626"/>
+          <rect x="100" y="292" width="40" height="16" rx="6" transform="rotate(-8 120 300)" fill="#e8a9a0" stroke="#6b3a5a" stroke-width="3"/>
+          <rect x="70" y="306" width="26" height="18" rx="7" fill="#6b3a5a"/>
+          <rect x="144" y="306" width="26" height="18" rx="7" fill="#6b3a5a"/>
+        </svg>
+        <button id="crank-btn" type="button" aria-label="crank the gacha">♡</button>
+        <p class="price" aria-hidden="true">♡ 100 bites</p>
+      </div>
+      <div class="gacha-side">
+        <div class="stage">
+          <div class="result-card sticker">
+            <span class="tape" aria-hidden="true"></span>
+            <span class="badge ribbon">surprise ♡</span>
+            <span class="emoji" aria-hidden="true">🎀</span>
+            <p id="gacha-result" class="sticker-title" aria-live="polite">one crank, one surprise ♡</p>
+          </div>
+          <div id="capsule" hidden><span class="cap-top"></span><span class="cap-bottom"></span></div>
+          <div class="floor" aria-hidden="true"></div>
+        </div>
+        <p id="pull-count">pulls: 0</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="guestbook dollbox" aria-label="guestbook">
+    <h2>leave a bite ♡</h2>
+    <form id="bite-form">
+      <input id="bite-name" name="bite-name" maxlength="12" required placeholder="your name…" autocomplete="off">
+      <button type="submit">leave a bite ♡</button>
+    </form>
+    <div id="bites"></div>
+    <p class="tiny">only you can see your bites ♡</p>
+  </section>
+</main>
+
+<footer class="strip foot">
+  <p>made with ♡ by bbyvampy ✧ be kind, drink water</p>
+</footer>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
