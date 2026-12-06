@@ -295,13 +295,6 @@ async function boot() {
     busts?.setReducedMotion(true);
   }
 
-  const follow = $("follow-btn");
-  for (const evt of ["mouseenter", "click"]) {
-    follow?.addEventListener(evt, (e) => {
-      window.dispatchEvent(new CustomEvent("bby:follow"));
-      burstAt(e.clientX, e.clientY, 6);
-    });
-  }
   $("compare-btn")?.addEventListener("click", () => {
     $("cabinet")?.scrollIntoView({
       behavior: reducedMotion ? "auto" : "smooth",

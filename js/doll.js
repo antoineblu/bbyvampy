@@ -254,7 +254,6 @@ export async function initHero(canvas) {
     if (hopV === 0 && hopY === 0) hopV = 2.6;
     sparkles.burst(1);
   });
-  window.addEventListener('bby:follow', happySpin);
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; }, { threshold: 0.02 }).observe(canvas);
   fitCanvas(renderer, camera);
   frameHero();
