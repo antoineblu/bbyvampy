@@ -269,14 +269,6 @@ async function boot() {
     $("webgl-fallback")?.removeAttribute("hidden");
   }
 
-  let open = false;
-  const unbox = $("unbox-btn");
-  unbox?.addEventListener("click", () => {
-    hero?.toggleBox?.();
-    open = !open;
-    unbox.textContent = open ? "close ♡" : "unbox ♡";
-  });
-
   let busts = null;
   try {
     const canvas = $("bust-canvas");

@@ -59,7 +59,6 @@ box-shadow:inset -26px 0 40px rgba(202,160,138,.35),inset 26px 0 40px rgba(202,1
 .window::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse at 50% 100%,rgba(255,255,255,.5),transparent 55%)}
 #webgl-fallback{position:absolute;inset:0;z-index:3;display:flex;align-items:center;justify-content:center;text-align:center;padding:1rem}
 #webgl-fallback[hidden]{display:none}
-#unbox-btn{position:absolute;z-index:4;left:50%;bottom:14px;transform:translateX(-50%) rotate(-2deg)}
 .label.hangtag{
 position:relative;margin-top:44px;text-align:center;padding:2rem 1rem 1.1rem;
 background-color:var(--cream);border-radius:22px;
