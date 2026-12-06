@@ -6,15 +6,9 @@ export const DATA = {
     nowReadingCover: "",
     status: "currently: sleepy, do not disturb ☾",
   },
-  moods: [
-    { id: "dreamy", model: "assets/models/head-1.glb", status: "currently: dreamy, floating away ✧" },
-    { id: "blep ♡", model: "assets/models/head-2.glb", status: "currently: blep ♡, wink attack!" },
-    { id: "sleepy", model: "assets/models/head-3.glb", status: "currently: sleepy, do not disturb ☾" },
-    { id: "sulky", model: "assets/models/head-4.glb", status: "currently: sulky, bring cake ♡" },
-  ],
   shelves: [
     {
-      id: "stars", title: "my stars", count: null, rarity: "SSR", items: [
+      id: "stars", title: "my favorites", count: null, rarity: "SSR", items: [
         { title: "Chobits", emoji: "🤖", colors: ["#ffe4ea", "#ffc9d6"], cover: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/nx59-0J95ZHgt4uyP.jpg", color: "#50a1e4" },
         { title: "Made in Abyss", emoji: "🕳️", colors: ["#ffe4ea", "#fff6ee"], cover: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx97986-TQ7dCgbS3y5s.jpg", color: "#e4c9ae" },
         { title: "Nekopara", emoji: "🐾", colors: ["#ffc9d6", "#ff9fb7"], cover: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx106863-CxiCK7HejySK.png" },

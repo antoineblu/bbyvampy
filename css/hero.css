@@ -1,0 +1,33 @@
+/* Scroll-driven hero: a tall track with a sticky stage. doll.js writes --reveal and --intro. */
+.hero.scrolly{position:relative;height:320vh;margin:0;padding:0;--reveal:0;--intro:1}
+.hero.scrolly .stage-sticky{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}
+.hero.scrolly #doll-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+.hero.scrolly #doll-canvas:active{cursor:grabbing}
+.hero.scrolly .hero-card{
+  position:absolute;top:50%;right:clamp(16px,7vw,120px);
+  width:min(440px,42vw);
+  transform:translate(calc((1 - var(--reveal)) * 60px),-50%);
+  opacity:var(--reveal);
+  pointer-events:none;
+}
+.hero.scrolly[data-card="on"] .hero-card{pointer-events:auto}
+.hero.scrolly .hero-card .label.hangtag{width:100%;margin:0}
+.scroll-hint{
+  position:absolute;left:50%;bottom:26px;transform:translateX(-50%);
+  opacity:var(--intro);font-weight:800;color:var(--deep,#d65c88);letter-spacing:.08em;
+  background:rgba(255,250,247,.8);border:2px solid #ffc9d6;border-radius:999px;padding:8px 18px;
+  pointer-events:none;
+}
+.scroll-hint span{display:inline-block;animation:hint-bob 1.4s ease-in-out infinite}
+@keyframes hint-bob{50%{transform:translateY(5px)}}
+@media (max-width:760px){
+  .hero.scrolly{height:280vh}
+  .hero.scrolly .hero-card{
+    top:auto;bottom:14px;right:50%;width:min(440px,calc(100vw - 28px));
+    transform:translate(50%,calc((1 - var(--reveal)) * 50px));
+  }
+}
+@media (prefers-reduced-motion:reduce){.scroll-hint span{animation:none}}
+.hero.scrolly{width:100vw;margin-left:calc(50% - 50vw)}
+.page{margin-top:0}
+html,body{overflow-x:clip}

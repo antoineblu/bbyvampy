@@ -1,42 +1,74 @@
 import "./covers.js";
 import { DATA } from "./data.js";
-import { initHero, initBusts, makeThumb } from "./doll.js";
+import { initHero } from "./doll.js";
 import { initTrail, burstAt, confettiBurst } from "./fx.js";
 
 const $ = (id) => document.getElementById(id);
 const WEIGHTS = { UR: 1, SSR: 3, SR: 8, R: 12 };
-const PULLS_KEY = "bbyvampy:pulls";
 const FALLBACK_COLORS = ["#ffc9d6", "#fff6ee"];
+const DEVICE_KEY = "bbyvampy:device";
+const PULLED_KEY = "bbyvampy:pulled";
+const PULLED_MSG = "you already got your sticker ♡ one per cutie";
 
-const loadJSON = (key, fallback) => {
-  try {
-    const v = JSON.parse(localStorage.getItem(key));
-    return v ?? fallback;
-  } catch {
-    return fallback;
+const getCookie = (name) => {
+  const parts = document.cookie ? document.cookie.split("; ") : [];
+  for (const part of parts) {
+    const idx = part.indexOf("=");
+    if (idx < 0) continue;
+    if (part.slice(0, idx) === name) return decodeURIComponent(part.slice(idx + 1));
   }
+  return "";
 };
 
-const saveJSON = (key, value) => {
+const setCookie = (name, value) => {
+  document.cookie = `${name}=${encodeURIComponent(value)}; max-age=315360000; path=/; SameSite=Lax`;
+};
+
+function getDeviceId() {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    const stored = localStorage.getItem(DEVICE_KEY);
+    if (stored) return stored;
   } catch {
     /* storage unavailable */
   }
+  const fromCookie = getCookie("bbyvampy_device");
+  if (fromCookie) {
+    try {
+      localStorage.setItem(DEVICE_KEY, fromCookie);
+    } catch {
+      /* storage unavailable */
+    }
+    return fromCookie;
+  }
+  const id = globalThis.crypto?.randomUUID
+    ? globalThis.crypto.randomUUID()
+    : Math.random().toString(36).slice(2) + Date.now().toString(36);
+  try {
+    localStorage.setItem(DEVICE_KEY, id);
+  } catch {
+    /* storage unavailable */
+  }
+  setCookie("bbyvampy_device", id);
+  return id;
+}
+
+const isPulled = () => {
+  try {
+    if (localStorage.getItem(PULLED_KEY) === "1") return true;
+  } catch {
+    /* storage unavailable */
+  }
+  return getCookie("bbyvampy_pulled") === "1";
 };
 
-function setMoodUI(i) {
-  const mood = DATA.moods?.[i];
-  const name = $("mood-name");
-  const status = $("mood-status");
-  if (name && mood) name.textContent = mood.id ?? "";
-  if (status && mood) status.textContent = mood.status ?? "";
-  document.querySelectorAll("#lockets .locket").forEach((b) => {
-    const on = Number(b.dataset.mood) === i;
-    b.classList.toggle("active", on);
-    b.setAttribute("aria-pressed", String(on));
-  });
-}
+const markPulled = () => {
+  try {
+    localStorage.setItem(PULLED_KEY, "1");
+  } catch {
+    /* storage unavailable */
+  }
+  setCookie("bbyvampy_pulled", "1");
+};
 
 function buildShelves() {
   const root = $("shelves");
@@ -94,9 +126,14 @@ function buildShelves() {
   });
 }
 
-function pickWeighted(pool) {
+function pickWeightedDeterministic(pool, seed) {
   const total = pool.reduce((s, it) => s + (WEIGHTS[it.rarity] ?? 1), 0);
-  let roll = Math.random() * total;
+  let t = seed >>> 0;
+  t += 0x6D2B79F5;
+  let z = Math.imul(t ^ (t >>> 15), t | 1);
+  z ^= z + Math.imul(z ^ (z >>> 7), z | 61);
+  const r = ((z ^ (z >>> 14)) >>> 0) / 4294967296;
+  let roll = r * total;
   for (const it of pool) {
     roll -= WEIGHTS[it.rarity] ?? 1;
     if (roll <= 0) return it;
@@ -117,15 +154,12 @@ function wireGacha() {
     (s.items ?? []).map((item) => ({ ...item, rarity: s.rarity })),
   );
   if (!pool.length) return;
-  const renderPulls = () =>
-    pullsEl && (pullsEl.textContent = `pulls: ${loadJSON(PULLS_KEY, 0)} ♡`);
-  renderPulls();
   const emoji = card?.querySelector(".emoji");
   const cover = card?.querySelector("img.cover");
   const reducedMotion = () =>
     matchMedia("(prefers-reduced-motion: reduce)").matches;
   const dome = () => document.querySelectorAll(".gacha-svg .cap");
-  const showResult = (won) => {
+  const showResult = (won, animate = true) => {
     if (card) {
       card.hidden = false;
       const [a, b] = won.colors ?? FALLBACK_COLORS;
@@ -140,20 +174,30 @@ function wireGacha() {
       }
       if (emoji) emoji.textContent = won.emoji ?? "🎀";
       if (badge) badge.textContent = won.rarity ?? "surprise ♡";
-      if (!reducedMotion()) {
+      if (animate && !reducedMotion()) {
         card.style.animation = "pop-open .35s ease";
         card.addEventListener("animationend", () => (card.style.animation = ""), {
           once: true,
         });
       }
-      confettiBurst(card);
-    } else if (capsule) {
+      if (animate) confettiBurst(card);
+    } else if (animate && capsule) {
       confettiBurst(capsule);
     }
     if (result) result.textContent = won.title;
-    saveJSON(PULLS_KEY, loadJSON(PULLS_KEY, 0) + 1);
-    renderPulls();
   };
+  const lockAfterPull = () => {
+    btn.disabled = true;
+    if (pullsEl) pullsEl.textContent = PULLED_MSG;
+  };
+  let seed = 5381;
+  for (const ch of getDeviceId()) seed = ((seed << 5) + seed + ch.charCodeAt(0)) >>> 0;
+  const won = pickWeightedDeterministic(pool, seed);
+  if (isPulled()) {
+    showResult(won, false);
+    lockAfterPull();
+    return;
+  }
   const resetGacha = () => {
     dome().forEach((c) => c.classList.remove("jiggle"));
     btn.classList.remove("spun");
@@ -167,11 +211,11 @@ function wireGacha() {
     if (btn.disabled) return;
     btn.disabled = true;
     resetGacha();
-    const won = pickWeighted(pool);
     if (reducedMotion()) {
       capsule?.removeAttribute("hidden");
-      showResult(won);
-      btn.disabled = false;
+      showResult(won, false);
+      markPulled();
+      lockAfterPull();
       return;
     }
     const caps = dome();
@@ -200,29 +244,10 @@ function wireGacha() {
     }, 900);
     setTimeout(() => {
       showResult(won);
-      btn.disabled = false;
+      markPulled();
+      lockAfterPull();
     }, 1250);
   });
-}
-
-async function loadThumbs() {
-  const jobs = [
-    ["mini-1", "assets/models/small-figure-1.glb", 300],
-    ["avatar", "assets/models/head-1.glb", 240],
-  ];
-  for (const [id, url, size] of jobs) {
-    try {
-      const el = $(id);
-      if (!el) continue;
-      const src = await makeThumb(url, size);
-      if (src) {
-        el.src = src;
-        el.style.display = "";
-      }
-    } catch {
-      /* leave inline SVG fallback */
-    }
-  }
 }
 
 async function boot() {
@@ -237,30 +262,8 @@ async function boot() {
     $("webgl-fallback")?.removeAttribute("hidden");
   }
 
-  let busts = null;
-  try {
-    const canvas = $("bust-canvas");
-    if (canvas) {
-      busts = await initBusts(canvas);
-      document.querySelectorAll("#lockets .locket").forEach((btn, idx) => {
-        btn.addEventListener("click", (e) => {
-          const i = Number(btn.dataset.mood ?? idx);
-          busts?.setMood(i);
-          setMoodUI(i);
-          burstAt(e.clientX, e.clientY, 6);
-        });
-      });
-      const def = 2;
-      busts?.setMood(def);
-      setMoodUI(def);
-    }
-  } catch {
-    /* busts optional */
-  }
-
   if (reducedMotion) {
     hero?.setReducedMotion(true);
-    busts?.setReducedMotion(true);
   }
 
   $("compare-btn")?.addEventListener("click", () => {
@@ -271,7 +274,6 @@ async function boot() {
 
   buildShelves();
   wireGacha();
-  loadThumbs();
 
   const now = $("now-reading");
   if (now && DATA.profile?.nowReading)
