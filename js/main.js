@@ -239,7 +239,6 @@ function wireGuestbook() {
 async function loadThumbs() {
   const jobs = [
     ["mini-1", "assets/models/small-figure-1.glb", 300],
-    ["mini-2", "assets/models/small-figure-2.glb", 300],
     ["avatar", "assets/models/head-1.glb", 240],
   ];
   for (const [id, url, size] of jobs) {

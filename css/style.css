@@ -118,7 +118,6 @@ clip-path:path("M36 66C19 53 5 41 5 25 5 13 14 6 23 6c7 0 11 4 13 9 2-5 6-9 13-9
 #cabinet{position:relative;background:var(--milk);border-radius:12px;padding:5.5rem .8rem .8rem;border:3px solid var(--pink)}
 #mini-1,#mini-2{position:absolute;top:-8px;height:150px;width:auto;object-fit:contain;animation:bob 3s ease-in-out infinite;z-index:2}
 #mini-1{left:6px;transform-origin:bottom center}
-#mini-2{right:6px;animation-delay:-1.5s;transform-origin:bottom center}
 #shelves{display:grid;gap:1.4rem}
 .shelf{position:relative;padding-top:.6rem}
 .ribbon-tag{
