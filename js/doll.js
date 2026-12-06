@@ -68,7 +68,7 @@ function addEnv(scene, renderer, intensity = 0.55) {
 function softLight(scene, shadows = false) {
   scene.add(new THREE.HemisphereLight(0xffe3ee, 0x9a7f8f, 0.55));
   const key = new THREE.DirectionalLight(0xfff1e0, 2.0);
-  key.position.set(-3.5, 5, 4);
+  key.position.set(-3, 3, 5);
   if (shadows) {
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
@@ -79,8 +79,8 @@ function softLight(scene, shadows = false) {
   const rim = new THREE.DirectionalLight(0xff9ec4, 1.2);
   rim.position.set(2.5, 2.5, -3.5);
   scene.add(rim);
-  const fill = new THREE.DirectionalLight(0xfff7f0, 0.45);
-  fill.position.set(1.5, 1, 4);
+  const fill = new THREE.DirectionalLight(0xfff7f0, 1.0);
+  fill.position.set(1.5, 0.4, 5);
   scene.add(fill);
 }
 let _starTex = null;
@@ -192,7 +192,8 @@ export async function initHero(canvas) {
   });
   scene.add(box.group);
   const rig = new THREE.Group();
-  rig.position.copy(box.basePos);
+  const FEET_SINK = 0.1; // mesh has a little empty margin under the soles
+  rig.position.copy(box.basePos); rig.position.y -= FEET_SINK;
   box.group.add(rig);
   let model = null;
   for (const url of HERO_URLS) {
@@ -202,7 +203,7 @@ export async function initHero(canvas) {
   if (model) {
     const ds = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
     console.info('[doll] Box3 size', ds.x.toFixed(2), ds.y.toFixed(2), ds.z.toFixed(2), 'faceYaw', FACE_YAW);
-    rig.add(prepModel(model, box.windowInner.h * 0.98, maxAniso, FACE_YAW));
+    rig.add(prepModel(model, box.windowInner.h * 0.98, maxAniso, FACE_YAW + 0.25));
   }
   else {
     try { rig.add(prepModel(await load(newLoader(), FALLBACK_URL), 1.5, maxAniso)); }
@@ -217,7 +218,7 @@ export async function initHero(canvas) {
   let dragging = false, lastX = 0, hopY = 0, hopV = 0, squash = 0;
   const tilt = { x: 0, y: 0, tx: 0, ty: 0 };
   const heroBox = new THREE.Box3().setFromObject(box.group);
-  const viewDir = new THREE.Vector3(0.5, 0.26, 1).normalize();
+  const viewDir = new THREE.Vector3(0.38, 0.04, 1).normalize();
   function frameHero() {
     const s = heroBox.getSize(new THREE.Vector3()), c = heroBox.getCenter(new THREE.Vector3());
     camera.position.copy(c).addScaledVector(viewDir, fitDistance(s.y / 2, Math.max(s.x, s.z) / 2, camera.fov, camera.aspect, 1.18));
@@ -293,7 +294,7 @@ export async function initHero(canvas) {
       if (hopY <= 0) { hopY = 0; hopV = 0; squash = 1; }
     }
     squash *= 1 - Math.min(dt * 8, 0.9);
-    rig.position.y = box.basePos.y + hopY + Math.sin(t * 1.6) * 0.02;
+    rig.position.y = box.basePos.y - FEET_SINK + hopY;
     const breathe = 1 + Math.sin(t * 1.6) * 0.005 - squash * 0.12;
     model.scale.set(baseScale, baseScale * breathe, baseScale);
     sparkles.tick(t, dt);
