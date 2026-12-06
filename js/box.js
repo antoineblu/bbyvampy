@@ -106,7 +106,7 @@ export function buildFigureBox(THREE) {
     ctx.fillText(digits.slice(7).split('').join(' '), x + w * 0.73, y + h + 44);
   }
   function sideCanvas() {
-    const h = 2048, w = Math.round(h * (D - 0.06) / (H - 0.06));
+    const h = 2048, w = Math.round(h * (D - T - 0.04) / (H - 0.06));
     const [c, ctx] = cv(w, h);
     const g = ctx.createLinearGradient(0, 0, 0, h);
     g.addColorStop(0, '#ffe1ec');
@@ -174,16 +174,7 @@ export function buildFigureBox(THREE) {
     }
     return c;
   }
-  function streakCanvas() {
-    const [c, ctx] = cv(128, 256);
-    const g = ctx.createLinearGradient(0, 0, 128, 0);
-    g.addColorStop(0, 'rgba(255,255,255,0)');
-    g.addColorStop(0.5, 'rgba(255,255,255,0.25)');
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 128, 256);
-    return c;
-  }
+
 
   const shellMat = new THREE.MeshStandardMaterial({ color: 0xffb9d4, roughness: 0.6 });
   function panel(wdt, hgt, dep, x, y, z) {
@@ -194,8 +185,8 @@ export function buildFigureBox(THREE) {
     return m;
   }
   panel(W, H, T, 0, H / 2, -(D / 2 - T / 2));
-  panel(T, H, D, -(W / 2 - T / 2), H / 2, 0);
-  panel(T, H, D, W / 2 - T / 2, H / 2, 0);
+  panel(T, H, D - T, -(W / 2 - T / 2), H / 2, -T / 2);
+  panel(T, H, D - T, W / 2 - T / 2, H / 2, -T / 2);
   panel(W + 0.04, T, D + 0.04, 0, H + T / 2, 0);
   const floor = new THREE.Mesh(
     new THREE.BoxGeometry(W + 0.02, 0.1, D + 0.02),
@@ -215,11 +206,11 @@ export function buildFigureBox(THREE) {
   const sideT = tex(sideCanvas());
   for (const dir of [1, -1]) {
     const p = new THREE.Mesh(
-      new THREE.PlaneGeometry(D - 0.06, H - 0.06),
+      new THREE.PlaneGeometry(D - T - 0.04, H - 0.06),
       new THREE.MeshStandardMaterial({ map: sideT, roughness: 0.55 }),
     );
     p.rotation.y = dir * Math.PI / 2;
-    p.position.set(dir * (W / 2 + 0.003), H / 2, 0);
+    p.position.set(dir * (W / 2 + 0.004), H / 2, -T / 2);
     group.add(p);
   }
 
@@ -294,26 +285,16 @@ export function buildFigureBox(THREE) {
   trim(trimT, oh, doorX(0) - ow / 2, midY);
   trim(trimT, oh, doorX(0) + ow / 2, midY);
 
+  // Additive glass: black body, so only its reflections are added on top of the doll.
   const glassMat = new THREE.MeshPhysicalMaterial({
-    transparent: true, opacity: 0.07, roughness: 0.03, metalness: 0,
-    clearcoat: 1, envMapIntensity: 0.8, ior: 1.5, depthWrite: false,
+    color: 0x000000, metalness: 0, roughness: 0.02, ior: 1.52,
+    clearcoat: 1, clearcoatRoughness: 0.02, specularIntensity: 1, envMapIntensity: 1,
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
   });
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(ow, oh), glassMat);
   glass.position.set(doorX(0), midY, 0.005);
   glass.renderOrder = 2;
   windowFrame.add(glass);
-
-  const streakTex = tex(streakCanvas());
-  streakTex.wrapS = streakTex.wrapT = THREE.RepeatWrapping;
-  const streakMat = new THREE.MeshBasicMaterial({
-    map: streakTex, transparent: true, opacity: 0,
-    blending: THREE.AdditiveBlending, depthWrite: false,
-  });
-  const streak = new THREE.Mesh(new THREE.PlaneGeometry(ow * 0.08, oh * 0.96), streakMat);
-  streak.position.set(doorX(0) - ow * 0.18, midY, 0.02);
-  streak.renderOrder = 3;
-  windowFrame.add(streak);
-
   function setOpen(t) {
     windowFrame.rotation.y = -t * THREE.MathUtils.degToRad(100);
   }
@@ -392,5 +373,5 @@ export function buildFigureBox(THREE) {
   bow3d.position.set(0, H + T / 2 + 0.02, D / 2 - 0.02);
   group.add(bow3d);
 
-  return { group, windowFrame, setOpen, glassMat, streakMat, trayMesh, basePos, windowInner: { w: ow, h: oh } };
+  return { group, windowFrame, setOpen, glassMat, trayMesh, basePos, windowInner: { w: ow, h: oh } };
 }

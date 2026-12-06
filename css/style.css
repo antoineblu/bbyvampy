@@ -243,4 +243,4 @@ padding:.8rem .4rem .6rem;position:relative;transition:transform .15s ease;
 .hero .window::after,.hero .window-print{display:none}
 .profile{display:flex;justify-content:center}
 .profile .label.hangtag{width:min(520px,100%);margin-top:52px}
-@media(max-width:760px){.hero .window{height:78vh;min-height:360px}}
+@media(max-width:760px){.hero .window{height:min(78vh,112vw);min-height:360px}}

@@ -37,8 +37,8 @@ function normalize(obj, targetHeight) {
   return obj;
 }
 function prepModel(obj, targetHeight, maxAniso, yaw = FRONT_FIX) {
+  obj.rotation.y = yaw; // rotate first so the recentering sees the final pose
   normalize(obj, targetHeight);
-  obj.rotation.y = yaw;
   obj.traverse((o) => {
     if (!o.isMesh) return;
     o.castShadow = true;
@@ -64,6 +64,24 @@ function addEnv(scene, renderer, intensity = 0.55) {
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = intensity;
   pmrem.dispose();
+}
+// A dark studio with a few strip lights: the glass reflects only these crisp bars,
+// which slide across the window as the box turns.
+function stripEnv(renderer) {
+  const studio = new THREE.Scene();
+  studio.background = new THREE.Color(0x000000);
+  const lightMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.1, 1.08, 1.08), side: THREE.DoubleSide });
+  const strips = [[-7.2, 0.6, 8, 0.5, 16], [-6.1, 0.6, 8.2, 0.12, 16], [2.5, 0.6, 9.5, 0.22, 16], [6.5, 1.5, 6.5, 0.45, 16]];
+  for (const [x, y, z, w, h] of strips) {
+    const strip = new THREE.Mesh(new THREE.PlaneGeometry(w, h), lightMat);
+    strip.position.set(x, y, z);
+    strip.lookAt(0, 0, 0);
+    studio.add(strip);
+  }
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const tex = pmrem.fromScene(studio, 0).texture;
+  pmrem.dispose();
+  return tex;
 }
 function softLight(scene, shadows = false) {
   scene.add(new THREE.HemisphereLight(0xffe3ee, 0x9a7f8f, 0.55));
@@ -190,6 +208,7 @@ export async function initHero(canvas) {
   box.group.traverse((o) => {
     if (o.isMesh && o.material && o.material.map) o.material.map.anisotropy = maxAniso;
   });
+  box.glassMat.envMap = stripEnv(renderer);
   scene.add(box.group);
   const rig = new THREE.Group();
   const FEET_SINK = 0.1; // mesh has a little empty margin under the soles
@@ -214,15 +233,19 @@ export async function initHero(canvas) {
   sparkles.points.position.y = 1.2;
   let reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let visible = true, openT = 0, openTarget = 0, openFrom = 0, openStart = 0;
-  let boxYaw = 0, yawVel = 0, dollYaw = 0, extraSpin = 0, prevYaw = 0, streakOp = 0;
+  let boxYaw = 0, yawVel = 0, dollYaw = 0, extraSpin = 0;
   let dragging = false, lastX = 0, hopY = 0, hopV = 0, squash = 0;
   const tilt = { x: 0, y: 0, tx: 0, ty: 0 };
   const heroBox = new THREE.Box3().setFromObject(box.group);
   const viewDir = new THREE.Vector3(0.62, 0.06, 1).normalize();
   function frameHero() {
-    const s = heroBox.getSize(new THREE.Vector3()), c = heroBox.getCenter(new THREE.Vector3());
-    camera.position.copy(c).addScaledVector(viewDir, fitDistance(s.y / 2, Math.max(s.x, s.z) / 2, camera.fov, camera.aspect, 1.3));
-    camera.lookAt(c);
+    // fit the bounding sphere so no corner is ever cropped, even while the box turns
+    const sphere = heroBox.getBoundingSphere(new THREE.Sphere());
+    const vHalf = THREE.MathUtils.degToRad(camera.fov) / 2;
+    const hHalf = Math.atan(Math.tan(vHalf) * camera.aspect);
+    const dist = (sphere.radius * 0.9) / Math.sin(Math.min(vHalf, hHalf));
+    camera.position.copy(sphere.center).addScaledVector(viewDir, dist);
+    camera.lookAt(sphere.center);
     camera.updateProjectionMatrix();
   }
   function toggleBox(force) {
@@ -282,11 +305,6 @@ export async function initHero(canvas) {
     tilt.y += (Math.max(-0.12, Math.min(0.12, tilt.ty)) - tilt.y) * 0.05;
     box.group.rotation.y = boxYaw + tilt.x;
     box.group.rotation.x = tilt.y + Math.sin(t * 0.6) * 0.03 * idle;
-    const angVel = (box.group.rotation.y - prevYaw) / Math.max(dt, 1e-3);
-    prevYaw = box.group.rotation.y;
-    streakOp += ((Math.abs(angVel) > 0.05 ? 1 : 0) - streakOp) * Math.min(1, dt * 5);
-    box.streakMat.opacity = streakOp;
-    if (streakOp > 0.01) box.streakMat.map.offset.x = box.group.rotation.y * 0.4;
     rig.rotation.y = dollYaw;
     if (hopV !== 0 || hopY !== 0) {
       hopY += hopV * dt; hopV -= 7.5 * dt;
