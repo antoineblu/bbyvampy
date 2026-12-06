@@ -337,12 +337,12 @@ export async function initBusts(canvas) {
     const models = await Promise.all(HEAD_URLS.map((u) => load(newLoader(), u)));
     models.forEach((m) => {
       const g = new THREE.Group();
+      m.rotation.y = FACE_YAW; // busts come from the original sheet, which faces +X
       g.add(normalize(m, 1.05));
       const cc = new THREE.Box3().setFromObject(g).getCenter(new THREE.Vector3());
       g.position.set(-cc.x, -cc.y, -cc.z);
       g.userData.baseY = g.position.y;
       g.visible = false;
-      g.rotation.y = FRONT_FIX;
       scene.add(g);
       heads.push(g);
     });
