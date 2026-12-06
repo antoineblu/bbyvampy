@@ -200,12 +200,6 @@ padding:.8rem .4rem .6rem;position:relative;transition:transform .15s ease;
 .floor{width:130px;height:16px;border-radius:50%;background:rgba(122,74,82,.25);margin-top:2.2rem}
 #gacha-result{min-height:2.4em;font-weight:bold;margin:.4em 0}
 #pull-count{font-size:.8rem;opacity:.8;margin:0}
-.guestbook #bite-form{display:flex;gap:.5rem}
-#bite-name{flex:1;border:2px solid var(--rose);border-radius:999px;padding:.45rem .9rem;font:inherit;background:#fff;min-width:0;color:var(--cocoa)}
-#bites{display:flex;flex-wrap:wrap;gap:.5rem;align-content:flex-start;margin-top:.7rem;min-height:160px;background-color:#fff;background-image:repeating-linear-gradient(#fff 0 26px,var(--blush) 26px 27px);border:3px solid var(--rose);border-radius:12px;padding:.9rem;outline:2px dashed var(--pink);outline-offset:-8px}
-#bites:empty::after{content:"no bites yet ♡";margin:auto;color:var(--cocoa);opacity:.5;font-size:.9rem}
-.bite{background:var(--milk);border:2px solid var(--rose);border-radius:999px;padding:.15rem .7rem;font-size:.85rem;display:inline-flex;align-items:center;gap:.35rem;margin:.15rem;box-shadow:0 2px 0 var(--pink)}
-.bite::before{content:"";width:12px;height:11px;flex:none;background:var(--heart) center/contain no-repeat}
 .tiny{font-size:.75rem;text-align:center;opacity:.85}
 #trail{position:fixed;inset:0;pointer-events:none;z-index:60}
 #loading{position:fixed;z-index:70;top:12px;left:50%;transform:translateX(-50%);background:var(--cream);border:2px solid var(--rose);border-radius:999px;padding:.4rem 1rem;animation:swing 1.4s ease-in-out infinite}
@@ -238,7 +232,6 @@ padding:.8rem .4rem .6rem;position:relative;transition:transform .15s ease;
 .machine-stage{width:min(220px,80vw)}
 .gacha-svg{height:300px}
 .machine{align-items:center;flex-direction:column}
-#bite-form{flex-direction:column}
 }
 @media(prefers-reduced-motion:reduce){
 *,*::before,*::after{animation:none !important;transition:none !important}

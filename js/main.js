@@ -6,7 +6,6 @@ import { initTrail, burstAt, confettiBurst } from "./fx.js";
 const $ = (id) => document.getElementById(id);
 const WEIGHTS = { UR: 1, SSR: 3, SR: 8, R: 12 };
 const PULLS_KEY = "bbyvampy:pulls";
-const BITES_KEY = "bbyvampy:bites";
 const FALLBACK_COLORS = ["#ffc9d6", "#fff6ee"];
 
 const loadJSON = (key, fallback) => {
@@ -206,36 +205,6 @@ function wireGacha() {
   });
 }
 
-function renderBites() {
-  const box = $("bites");
-  if (!box) return;
-  box.textContent = "";
-  for (const bite of loadJSON(BITES_KEY, [])) {
-    const s = document.createElement("span");
-    s.className = "bite";
-    s.textContent = `♡ ${bite.n}`;
-    s.style.transform = `rotate(${(Math.random() * 8 - 4).toFixed(1)}deg)`;
-    box.appendChild(s);
-  }
-}
-
-function wireGuestbook() {
-  renderBites();
-  $("bite-form")?.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const input = $("bite-name");
-    const value = input?.value.trim().slice(0, 12);
-    if (!value) return;
-    const bites = loadJSON(BITES_KEY, []);
-    bites.push({ n: value });
-    saveJSON(BITES_KEY, bites);
-    renderBites();
-    const r = e.target.getBoundingClientRect?.();
-    if (r) burstAt(r.left + r.width / 2, r.top, 8);
-    e.target.reset();
-  });
-}
-
 async function loadThumbs() {
   const jobs = [
     ["mini-1", "assets/models/small-figure-1.glb", 300],
@@ -302,7 +271,6 @@ async function boot() {
 
   buildShelves();
   wireGacha();
-  wireGuestbook();
   loadThumbs();
 
   const now = $("now-reading");
