@@ -1,3 +1,4 @@
+import "./covers.js";
 import { DATA } from "./data.js";
 import { initHero, initBusts, makeThumb } from "./doll.js";
 import { initTrail, burstAt, confettiBurst } from "./fx.js";
@@ -6,6 +7,7 @@ const $ = (id) => document.getElementById(id);
 const WEIGHTS = { UR: 1, SSR: 3, SR: 8, R: 12 };
 const PULLS_KEY = "bbyvampy:pulls";
 const BITES_KEY = "bbyvampy:bites";
+const FALLBACK_COLORS = ["#ffc9d6", "#fff6ee"];
 
 const loadJSON = (key, fallback) => {
   try {
@@ -57,21 +59,30 @@ function buildShelves() {
     const cards = document.createElement("div");
     cards.className = "cards";
     section.appendChild(cards);
+    let first = true;
     for (const item of shelf.items ?? []) {
       const card = document.createElement("article");
       card.className = "sticker";
-      const [a, b] = item.colors ?? ["#ffd6e4", "#cfe6ff"];
+      if (shelf.id === "stars" && first) card.classList.add("featured");
+      first = false;
+      card.dataset.title = item.title ?? "";
+      const [a, b] = item.colors ?? FALLBACK_COLORS;
       card.style.setProperty("--c1", a);
       card.style.setProperty("--c2", b);
       const tape = document.createElement("span");
       tape.className = "tape";
+      const cover = document.createElement("img");
+      cover.className = "cover";
+      cover.loading = "lazy";
+      cover.decoding = "async";
+      cover.alt = "";
       const emoji = document.createElement("span");
       emoji.className = "emoji";
       emoji.textContent = item.emoji ?? "";
       const title = document.createElement("span");
       title.className = "sticker-title";
       title.textContent = item.title ?? "";
-      card.append(tape, emoji, title);
+      card.append(tape, cover, emoji, title);
       cards.appendChild(card);
     }
     root.appendChild(section);
@@ -100,6 +111,7 @@ function wireGacha() {
   const result = $("gacha-result");
   const pullsEl = $("pull-count");
   const card = document.querySelector(".result-card");
+  if (card) card.hidden = true;
   const badge = card?.querySelector(".badge");
   if (!btn) return;
   const pool = (DATA.shelves ?? []).flatMap((s) =>
@@ -110,14 +122,23 @@ function wireGacha() {
     pullsEl && (pullsEl.textContent = `pulls: ${loadJSON(PULLS_KEY, 0)} ♡`);
   renderPulls();
   const emoji = card?.querySelector(".emoji");
+  const cover = card?.querySelector("img.cover");
   const reducedMotion = () =>
     matchMedia("(prefers-reduced-motion: reduce)").matches;
   const dome = () => document.querySelectorAll(".gacha-svg .cap");
   const showResult = (won) => {
     if (card) {
-      const [a, b] = won.colors ?? ["#ffd6e4", "#cfe6ff"];
+      card.hidden = false;
+      const [a, b] = won.colors ?? FALLBACK_COLORS;
       card.style.setProperty("--c1", a);
       card.style.setProperty("--c2", b);
+      if (cover) {
+        const src = won.cover || "";
+        card.classList.toggle("has-cover", !!src);
+        cover.classList.toggle("loaded", !!src);
+        cover.style.opacity = src ? "1" : "0";
+        if (src) cover.src = src; else cover.removeAttribute("src");
+      }
       if (emoji) emoji.textContent = won.emoji ?? "🎀";
       if (badge) badge.textContent = won.rarity ?? "surprise ♡";
       if (!reducedMotion()) {
@@ -192,7 +213,7 @@ function renderBites() {
   for (const bite of loadJSON(BITES_KEY, [])) {
     const s = document.createElement("span");
     s.className = "bite";
-    s.textContent = `${Math.random() < 0.5 ? "🩸" : "♡"} ${bite.n}`;
+    s.textContent = `♡ ${bite.n}`;
     s.style.transform = `rotate(${(Math.random() * 8 - 4).toFixed(1)}deg)`;
     box.appendChild(s);
   }
@@ -247,6 +268,14 @@ async function boot() {
   } catch {
     $("webgl-fallback")?.removeAttribute("hidden");
   }
+
+  let open = false;
+  const unbox = $("unbox-btn");
+  unbox?.addEventListener("click", () => {
+    hero?.toggleBox?.();
+    open = !open;
+    unbox.textContent = open ? "close ♡" : "unbox ♡";
+  });
 
   let busts = null;
   try {

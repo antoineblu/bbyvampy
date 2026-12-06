@@ -1,5 +1,5 @@
-const GLYPHS = ["♥", "♡", "✦", "⋆", "✧"];
-const COLORS = ["#ff6fa5", "#ff9ec4", "#c9a7ff", "#ffe066", "#8be9ff"];
+const GLYPHS = ["♡", "✧", "🎀"];
+const COLORS = ["#ffc9d6", "#ff9fb7", "#ef7896", "#ffffff", "#fff6ee"];
 
 const reduced = () =>
   matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -74,7 +74,7 @@ export function burstAt(x, y, n = 8) {
   if (reduced()) return;
   for (let i = 0; i < n; i++) {
     const s = document.createElement("span");
-    s.textContent = Math.random() < 0.6 ? "♥" : "✦";
+    s.textContent = Math.random() < 0.6 ? "♡" : "✧";
     Object.assign(s.style, {
       position: "fixed",
       left: `${x}px`,
@@ -102,7 +102,7 @@ export function confettiBurst(el) {
   if (getComputedStyle(el).position === "static") el.style.position = "relative";
   for (let i = 0; i < 24; i++) {
     const s = document.createElement("span");
-    s.textContent = ["♥", "♡", "✦", "⋆"][i % 4];
+    s.textContent = ["♡", "✧", "🎀"][i % 3];
     Object.assign(s.style, {
       position: "absolute",
       left: "50%",

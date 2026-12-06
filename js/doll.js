@@ -1,63 +1,88 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { buildFigureBox } from './box.js';
 
 // Flip to Math.PI if QA finds the model faces away from camera.
 export const FRONT_FIX = 0;
+// Her face lies along model ±X; R_y(-90°) sends +X to +Z, so -π/2 faces her forward — flip sign if QA sees her back.
+export const FACE_YAW = -Math.PI / 2;
 
 const HEAD_URLS = [
-  'assets/models/head-1.glb',
-  'assets/models/head-2.glb',
-  'assets/models/head-3.glb',
-  'assets/models/head-4.glb',
+  'assets/models/head-1.glb', 'assets/models/head-2.glb',
+  'assets/models/head-3.glb', 'assets/models/head-4.glb',
 ];
+const HERO_URLS = ['assets/models/doll-hq.glb', 'assets/models/full-body.glb'];
+const FALLBACK_URL = 'assets/models/small-figure-1.glb';
 
 function newLoader() {
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
   return loader;
 }
-
 function load(loader, url) {
   return loader.loadAsync(url).then((gltf) => gltf.scene);
 }
-
 // Scale to targetHeight, recenter XZ, rest min-Y on ground (y=0).
 function normalize(obj, targetHeight) {
+  const size = new THREE.Box3().setFromObject(obj).getSize(new THREE.Vector3());
+  obj.scale.multiplyScalar(targetHeight / (size.y || 1));
+  obj.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(obj);
-  const size = box.getSize(new THREE.Vector3());
   const center = box.getCenter(new THREE.Vector3());
   obj.position.x -= center.x;
   obj.position.z -= center.z;
   obj.position.y -= box.min.y;
-  const s = targetHeight / (size.y || 1);
-  obj.scale.multiplyScalar(s);
   return obj;
 }
-
+function prepModel(obj, targetHeight, maxAniso, yaw = FRONT_FIX) {
+  normalize(obj, targetHeight);
+  obj.rotation.y = yaw;
+  obj.traverse((o) => {
+    if (!o.isMesh) return;
+    o.castShadow = true;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of mats) {
+      if (m && m.map) { m.map.colorSpace = THREE.SRGBColorSpace; m.map.anisotropy = maxAniso; }
+    }
+  });
+  return obj;
+}
 function baseRenderer(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  const wide = window.innerWidth >= 760;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, wide ? 2 : 1.5));
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  const coarse = window.matchMedia('(pointer: coarse)').matches;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2));
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = 1.0;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = false;
   return renderer;
 }
-
-function softLight(scene, tint = 0xffffff) {
-  scene.add(new THREE.HemisphereLight(0xffd6ec, 0x8a7a99, 0.9));
-  const key = new THREE.DirectionalLight(tint, 2.2);
-  key.position.set(2.5, 4, 3);
+function addEnv(scene, renderer, intensity = 0.55) {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = intensity;
+  pmrem.dispose();
+}
+function softLight(scene, shadows = false) {
+  scene.add(new THREE.HemisphereLight(0xffe3ee, 0x9a7f8f, 0.55));
+  const key = new THREE.DirectionalLight(0xfff1e0, 2.0);
+  key.position.set(-3.5, 5, 4);
+  if (shadows) {
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    Object.assign(key.shadow.camera, { left: -3.5, right: 3.5, top: 3.5, bottom: -3.5, near: 1, far: 15 });
+    key.shadow.bias = -0.0005;
+  }
   scene.add(key);
-  const rim = new THREE.DirectionalLight(0xc9b8ff, 1.1);
-  rim.position.set(-3, 2, -2.5);
+  const rim = new THREE.DirectionalLight(0xff9ec4, 1.2);
+  rim.position.set(2.5, 2.5, -3.5);
   scene.add(rim);
-  const fill = new THREE.DirectionalLight(0xfff0f5, 0.5);
-  fill.position.set(0, 1, 4);
+  const fill = new THREE.DirectionalLight(0xfff7f0, 0.45);
+  fill.position.set(1.5, 1, 4);
   scene.add(fill);
 }
-
 let _starTex = null;
 function starSprite() {
   if (_starTex) return _starTex;
@@ -65,39 +90,15 @@ function starSprite() {
   c.width = c.height = 64;
   const ctx = c.getContext('2d');
   const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-  g.addColorStop(0, 'rgba(255,255,255,1)');
-  g.addColorStop(0.35, 'rgba(255,220,240,0.9)');
-  g.addColorStop(1, 'rgba(255,180,220,0)');
+  for (const [o, col] of [[0, 'rgba(255,255,255,1)'], [0.35, 'rgba(255,220,240,0.9)'], [1, 'rgba(255,180,220,0)']]) g.addColorStop(o, col);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 64, 64);
   _starTex = new THREE.CanvasTexture(c);
   return _starTex;
 }
-
-function contactShadow() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const ctx = c.getContext('2d');
-  const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
-  g.addColorStop(0, 'rgba(60,20,45,0.42)');
-  g.addColorStop(1, 'rgba(60,20,45,0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 128, 128);
-  const tex = new THREE.CanvasTexture(c);
-  const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.4, 1.4),
-    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }),
-  );
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.position.y = 0.001;
-  return mesh;
-}
-
 // Drifting sparkle points around the origin; burst() flings them outward.
 function makeSparkles(scene, count, spread, size = 0.09) {
-  const pos = new Float32Array(count * 3);
-  const vel = new Float32Array(count * 3);
-  const seed = new Float32Array(count);
+  const pos = new Float32Array(count * 3), vel = new Float32Array(count * 3), seed = new Float32Array(count);
   for (let i = 0; i < count; i++) {
     pos[i * 3] = (Math.random() - 0.5) * spread;
     pos[i * 3 + 1] = Math.random() * spread * 0.9 + 0.1;
@@ -106,15 +107,10 @@ function makeSparkles(scene, count, spread, size = 0.09) {
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const mat = new THREE.PointsMaterial({
-    map: starSprite(),
-    size,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    color: 0xffcfe8,
-  });
-  const points = new THREE.Points(geo, mat);
+  const points = new THREE.Points(geo, new THREE.PointsMaterial({
+    map: starSprite(), size, transparent: true, depthWrite: false,
+    blending: THREE.AdditiveBlending, color: 0xffcfe8,
+  }));
   scene.add(points);
   let energy = 0;
   return {
@@ -122,10 +118,10 @@ function makeSparkles(scene, count, spread, size = 0.09) {
     burst(v = 1) {
       energy = Math.min(energy + v, 2.5);
       for (let i = 0; i < count; i++) {
-        const a = Math.random() * Math.PI * 2;
-        vel[i * 3] = Math.cos(a) * (0.6 + Math.random()) * v;
+        const a = Math.random() * Math.PI * 2, sp = 0.6 + Math.random();
+        vel[i * 3] = Math.cos(a) * sp * v;
         vel[i * 3 + 1] = (0.8 + Math.random() * 1.4) * v;
-        vel[i * 3 + 2] = Math.sin(a) * (0.6 + Math.random()) * v;
+        vel[i * 3 + 2] = Math.sin(a) * sp * v;
       }
     },
     tick(t, dt) {
@@ -133,9 +129,7 @@ function makeSparkles(scene, count, spread, size = 0.09) {
       const p = geo.attributes.position.array;
       for (let i = 0; i < count; i++) {
         if (energy > 0.02) {
-          p[i * 3] += vel[i * 3] * dt;
-          p[i * 3 + 1] += vel[i * 3 + 1] * dt;
-          p[i * 3 + 2] += vel[i * 3 + 2] * dt;
+          p[i * 3] += vel[i * 3] * dt; p[i * 3 + 1] += vel[i * 3 + 1] * dt; p[i * 3 + 2] += vel[i * 3 + 2] * dt;
           vel[i * 3 + 1] -= dt * 1.2;
         } else {
           p[i * 3 + 1] += Math.sin(t * 0.8 + seed[i]) * dt * 0.08;
@@ -148,113 +142,111 @@ function makeSparkles(scene, count, spread, size = 0.09) {
     },
   };
 }
-
 function hideLoading() {
   const el = document.getElementById('loading');
   if (el) el.style.display = 'none';
 }
-
-function showFallback(err) {
+function showFallback() {
   const el = document.getElementById('webgl-fallback');
   if (el) el.removeAttribute('hidden');
-  console.warn('[doll] 3D failed, showing fallback', err);
 }
-
 function fitCanvas(renderer, camera) {
-  const w = renderer.domElement.clientWidth || 1;
-  const h = renderer.domElement.clientHeight || 1;
+  const w = renderer.domElement.clientWidth || 1, h = renderer.domElement.clientHeight || 1;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }
-
 // Distance so half-height hy / half-width hx fill the frame with headroom.
 function fitDistance(hy, hx, fov, aspect, headroom) {
   const t = Math.tan(THREE.MathUtils.degToRad(fov) / 2) || 1;
   return Math.max((hy * headroom) / t, (hx * headroom) / (t * (aspect || 1)));
 }
-
 // Level-on frame: vertical center from the box (plus fractional lift), distance
 // from bounds so headroom alone sets the top/bottom margins.
 function frameModel(camera, box, headroom, lift = 0) {
-  const s = box.getSize(new THREE.Vector3());
-  const c = box.getCenter(new THREE.Vector3());
+  const s = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
   const y = c.y + s.y * lift;
   camera.position.set(0, y, fitDistance(s.y / 2, Math.max(s.x, s.z) / 2, camera.fov, camera.aspect, headroom));
   camera.lookAt(0, y, 0);
   camera.updateProjectionMatrix();
 }
-
 function stub() {
-  return { setReducedMotion() {}, happySpin() {}, setMood() {} };
+  return { setReducedMotion() {}, happySpin() {}, setMood() {}, toggleBox() {} };
 }
 
 export async function initHero(canvas) {
   let renderer;
   try {
     renderer = baseRenderer(canvas);
-  } catch (err) {
-    showFallback(err);
-    return stub();
-  }
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  } catch { showFallback(); return stub(); }
+  const maxAniso = renderer.capabilities.getMaxAnisotropy();
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
-  camera.position.set(0, 1.15, 4.2);
-  camera.lookAt(0, 1.0, 0);
-  softLight(scene);
-
-  const doll = new THREE.Group();
-  doll.rotation.y = FRONT_FIX;
-  scene.add(doll);
-  const shadow = contactShadow();
-  scene.add(shadow);
-  const sparkles = makeSparkles(scene, 70, 2.4);
-
-  let reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let baseYaw = FRONT_FIX;
-  let spinVel = 0;
-  let extraSpin = 0;
-  let dragging = false;
-  let lastDrag = 0;
-  let lastX = 0;
-  let hopY = 0;
-  let hopV = 0;
-  let squash = 0;
-  const look = { yaw: 0, pitch: 0, tYaw: 0, tPitch: 0 };
-  const heroBox = new THREE.Box3();
-  const frameHero = () => frameModel(camera, heroBox, 1.1);
-
-  try {
-    const model = await load(newLoader(), 'assets/models/full-body.glb');
-    doll.add(normalize(model, 2.2));
-    heroBox.copy(new THREE.Box3().setFromObject(doll));
-  } catch (err) {
-    showFallback(err);
-    return stub();
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
+  addEnv(scene, renderer);
+  softLight(scene, true);
+  const box = buildFigureBox(THREE);
+  box.group.traverse((o) => {
+    if (o.isMesh && o.material && o.material.map) o.material.map.anisotropy = maxAniso;
+  });
+  scene.add(box.group);
+  const rig = new THREE.Group();
+  rig.position.copy(box.basePos);
+  box.group.add(rig);
+  let model = null;
+  for (const url of HERO_URLS) {
+    try { model = await load(newLoader(), url); break; }
+    catch { /* try next URL silently */ }
   }
-
+  if (model) {
+    const ds = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
+    console.info('[doll] Box3 size', ds.x.toFixed(2), ds.y.toFixed(2), ds.z.toFixed(2), 'faceYaw', FACE_YAW);
+    rig.add(prepModel(model, box.windowInner.h * 0.98, maxAniso, FACE_YAW));
+  }
+  else {
+    try { rig.add(prepModel(await load(newLoader(), FALLBACK_URL), 1.5, maxAniso)); }
+    catch { showFallback(); return stub(); }
+  }
+  const baseScale = model.scale.x;
+  const sparkles = makeSparkles(scene, 70, 3.0);
+  sparkles.points.position.y = 1.2;
+  let reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let visible = true, openT = 0, openTarget = 0, openFrom = 0, openStart = 0;
+  let boxYaw = 0, yawVel = 0, dollYaw = 0, extraSpin = 0, prevYaw = 0, streakOp = 0;
+  let dragging = false, lastX = 0, hopY = 0, hopV = 0, squash = 0;
+  const tilt = { x: 0, y: 0, tx: 0, ty: 0 };
+  const heroBox = new THREE.Box3().setFromObject(box.group);
+  const viewDir = new THREE.Vector3(0.5, 0.26, 1).normalize();
+  function frameHero() {
+    const s = heroBox.getSize(new THREE.Vector3()), c = heroBox.getCenter(new THREE.Vector3());
+    camera.position.copy(c).addScaledVector(viewDir, fitDistance(s.y / 2, Math.max(s.x, s.z) / 2, camera.fov, camera.aspect, 1.18));
+    camera.lookAt(c);
+    camera.updateProjectionMatrix();
+  }
+  function toggleBox(force) {
+    openTarget = typeof force === 'boolean' ? (force ? 1 : 0) : (openTarget > 0.5 ? 0 : 1);
+    openFrom = openT;
+    openStart = performance.now();
+    if (reduced) { openT = openTarget; renderStatic(); }
+  }
   function happySpin() {
     extraSpin += Math.PI * 4;
     if (hopV === 0 && hopY === 0) hopV = 2.4;
     sparkles.burst(1.2);
   }
-
   window.addEventListener('pointermove', (e) => {
-    look.tYaw = (e.clientX / window.innerWidth - 0.5) * 0.5;
-    look.tPitch = -(e.clientY / window.innerHeight - 0.5) * 0.24;
-  });
-  canvas.addEventListener('pointerdown', (e) => {
-    dragging = true;
-    lastX = e.clientX;
-    canvas.setPointerCapture(e.pointerId);
-  });
-  window.addEventListener('pointermove', (e) => {
+    tilt.tx = (e.clientX / window.innerWidth - 0.5) * 0.28;
+    tilt.ty = -(e.clientY / window.innerHeight - 0.5) * 0.24;
     if (!dragging) return;
     const dx = e.clientX - lastX;
     lastX = e.clientX;
-    spinVel = dx * 0.008;
-    baseYaw += spinVel;
-    lastDrag = performance.now();
+    if (openT > 0.5) dollYaw += dx * 0.012;
+    else { boxYaw = Math.max(-0.7, Math.min(0.7, boxYaw + dx * 0.006)); yawVel = dx * 0.006; }
+  });
+  canvas.addEventListener('pointerdown', (e) => {
+    dragging = true; lastX = e.clientX;
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* noop */ }
   });
   window.addEventListener('pointerup', () => { dragging = false; });
   canvas.addEventListener('dblclick', () => {
@@ -262,67 +254,61 @@ export async function initHero(canvas) {
     sparkles.burst(1);
   });
   window.addEventListener('bby:follow', happySpin);
-
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; }, { threshold: 0.02 }).observe(canvas);
   fitCanvas(renderer, camera);
   frameHero();
   new ResizeObserver(() => { fitCanvas(renderer, camera); frameHero(); }).observe(canvas);
-
   const clock = new THREE.Clock();
-  let firstFrame = true;
-  let raf = 0;
-  let running = false;
-
+  let firstFrame = true, raf = 0, running = false;
   function frame() {
     running = true;
     raf = requestAnimationFrame(frame);
     const dt = Math.min(clock.getDelta(), 0.05);
-    const t = clock.elapsedTime;
-
-    if (!dragging) {
-      baseYaw += spinVel;
-      spinVel *= 0.95;
+    if (!visible) return;
+    const t = clock.elapsedTime, now = performance.now();
+    if (openT !== openTarget) {
+      const k = Math.min(1, (now - openStart) / 800), e = 1 - Math.pow(1 - k, 3);
+      openT = openFrom + (openTarget - openFrom) * e;
+      if (k >= 1) openT = openTarget;
+      box.setOpen(openT);
     }
-    if (extraSpin > 0) {
-      const step = Math.min(extraSpin, dt * 9);
-      baseYaw += step;
-      extraSpin -= step;
+    if (!dragging && openT <= 0.5) {
+      boxYaw += yawVel; yawVel *= 0.94;
+      boxYaw = Math.max(-0.75, Math.min(0.75, boxYaw + (0 - boxYaw) * 0.06));
     }
-    const idle = dragging || performance.now() - lastDrag < 1200 ? 0 : 1;
-    const sway = Math.sin(t * 0.9) * 0.08 * idle;
-    doll.rotation.y = baseYaw + sway;
-    doll.position.y = Math.sin(t * 1.6) * 0.02 + hopY;
-    look.yaw += (Math.max(-0.25, Math.min(0.25, look.tYaw)) - look.yaw) * 0.05;
-    look.pitch += (Math.max(-0.12, Math.min(0.12, look.tPitch)) - look.pitch) * 0.05;
-    doll.rotation.x = look.pitch;
-    const breathe = 1 + Math.sin(t * 1.6) * 0.005 - squash * 0.12;
-    doll.scale.set(1, breathe, 1);
-
+    if (extraSpin > 0) { const step = Math.min(extraSpin, dt * 9); dollYaw += step; extraSpin -= step; }
+    const idle = dragging || now - openStart < 1200 ? 0 : 1;
+    tilt.x += (Math.max(-0.14, Math.min(0.14, tilt.tx)) - tilt.x) * 0.05;
+    tilt.y += (Math.max(-0.12, Math.min(0.12, tilt.ty)) - tilt.y) * 0.05;
+    box.group.rotation.y = boxYaw + tilt.x;
+    box.group.rotation.x = tilt.y + Math.sin(t * 0.6) * 0.03 * idle;
+    const angVel = (box.group.rotation.y - prevYaw) / Math.max(dt, 1e-3);
+    prevYaw = box.group.rotation.y;
+    streakOp += ((Math.abs(angVel) > 0.05 ? 1 : 0) - streakOp) * Math.min(1, dt * 5);
+    box.streakMat.opacity = streakOp;
+    if (streakOp > 0.01) box.streakMat.map.offset.x = box.group.rotation.y * 0.4;
+    rig.rotation.y = dollYaw;
     if (hopV !== 0 || hopY !== 0) {
-      hopY += hopV * dt;
-      hopV -= 7.5 * dt;
-      if (hopY <= 0) {
-        hopY = 0; hopV = 0; squash = 1;
-      }
+      hopY += hopV * dt; hopV -= 7.5 * dt;
+      if (hopY <= 0) { hopY = 0; hopV = 0; squash = 1; }
     }
     squash *= 1 - Math.min(dt * 8, 0.9);
-    shadow.scale.setScalar(1 + hopY * 0.35);
-    shadow.material.opacity = Math.max(0.25, 1 - hopY * 0.45);
-
+    rig.position.y = box.basePos.y + hopY + Math.sin(t * 1.6) * 0.02;
+    const breathe = 1 + Math.sin(t * 1.6) * 0.005 - squash * 0.12;
+    model.scale.set(baseScale, baseScale * breathe, baseScale);
     sparkles.tick(t, dt);
     renderer.render(scene, camera);
     if (firstFrame) { firstFrame = false; hideLoading(); }
   }
-
   function renderStatic() {
+    box.setOpen(openT);
     renderer.render(scene, camera);
     hideLoading();
   }
-
   if (reduced) renderStatic();
   else frame();
-
   return {
-    happySpin,
+    happySpin, toggleBox,
     setReducedMotion(b) {
       reduced = !!b;
       if (reduced) { running = false; cancelAnimationFrame(raf); renderStatic(); }
@@ -333,34 +319,26 @@ export async function initHero(canvas) {
 
 export async function initBusts(canvas) {
   let renderer;
-  try {
-    renderer = baseRenderer(canvas);
-  } catch (err) {
-    showFallback(err);
-    return stub();
-  }
+  try { renderer = baseRenderer(canvas); }
+  catch { showFallback(); return stub(); }
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 50);
   camera.position.set(0, 0.15, 2.6);
   camera.lookAt(0, 0, 0);
-  softLight(scene, 0xfff5fa);
-
+  addEnv(scene, renderer, 0.4);
+  softLight(scene);
   const heads = [];
-  let current = 0;
-  let popT = 1;
+  let current = 0, popT = 1;
   let reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const sparkles = makeSparkles(scene, 25, 1.6, 0.07);
   const bustBox = new THREE.Box3();
   const frameBusts = () => frameModel(camera, bustBox, 1.1, 0.05);
-
   try {
-    const loader = newLoader();
-    const models = await Promise.all(HEAD_URLS.map((u) => load(loader, u)));
-    models.forEach((model) => {
+    const models = await Promise.all(HEAD_URLS.map((u) => load(newLoader(), u)));
+    models.forEach((m) => {
       const g = new THREE.Group();
-      g.add(normalize(model, 1.05));
-      const bb = new THREE.Box3().setFromObject(g);
-      const cc = bb.getCenter(new THREE.Vector3());
+      g.add(normalize(m, 1.05));
+      const cc = new THREE.Box3().setFromObject(g).getCenter(new THREE.Vector3());
       g.position.set(-cc.x, -cc.y, -cc.z);
       g.userData.baseY = g.position.y;
       g.visible = false;
@@ -370,11 +348,7 @@ export async function initBusts(canvas) {
     });
     if (heads[0]) heads[0].visible = true;
     heads.forEach((g) => bustBox.expandByObject(g));
-  } catch (err) {
-    showFallback(err);
-    return stub();
-  }
-
+  } catch { showFallback(); return stub(); }
   function setMood(i) {
     if (!heads.length || i === current) return;
     heads[current].visible = false;
@@ -382,19 +356,15 @@ export async function initBusts(canvas) {
     heads[current].visible = true;
     popT = 0;
   }
-
   fitCanvas(renderer, camera);
   frameBusts();
   new ResizeObserver(() => { fitCanvas(renderer, camera); frameBusts(); }).observe(canvas);
-
   const clock = new THREE.Clock();
   let raf = 0;
   hideLoading();
-
   function frame() {
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(clock.getDelta(), 0.05);
-    const t = clock.elapsedTime;
+    const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
     if (popT < 1) {
       popT = Math.min(1, popT + dt / 0.35);
       const k = 1 - Math.pow(1 - popT, 3);
@@ -408,10 +378,8 @@ export async function initBusts(canvas) {
     sparkles.tick(t, dt);
     renderer.render(scene, camera);
   }
-
   if (reduced) renderer.render(scene, camera);
   else frame();
-
   return {
     setMood,
     setReducedMotion(b) {
@@ -430,6 +398,7 @@ export async function makeThumb(url, size = 160) {
   renderer.setSize(size, size, false);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 50);
+  addEnv(scene, renderer, 0.4);
   softLight(scene);
   try {
     const model = await load(newLoader(), url);
