@@ -221,7 +221,7 @@ export async function initHero(canvas) {
   const viewDir = new THREE.Vector3(0.62, 0.06, 1).normalize();
   function frameHero() {
     const s = heroBox.getSize(new THREE.Vector3()), c = heroBox.getCenter(new THREE.Vector3());
-    camera.position.copy(c).addScaledVector(viewDir, fitDistance(s.y / 2, Math.max(s.x, s.z) / 2, camera.fov, camera.aspect, 1.18));
+    camera.position.copy(c).addScaledVector(viewDir, fitDistance(s.y / 2, Math.max(s.x, s.z) / 2, camera.fov, camera.aspect, 1.3));
     camera.lookAt(c);
     camera.updateProjectionMatrix();
   }
