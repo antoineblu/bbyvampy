@@ -3,7 +3,7 @@ export const DATA = {
     name: "bbyvampy",
     handle: "@bbyvampy",
     // paste the full profile URLs here; an empty one stays a placeholder
-    links: { spotify: "", tiktok: "", instagram: "" },
+    links: { spotify: "", tiktok: "https://www.tiktok.com/@bbyvampyre", instagram: "" },
     status: "currently: sleepy, do not disturb ☾",
   },
   shelves: [
