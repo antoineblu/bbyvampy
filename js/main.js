@@ -1,7 +1,8 @@
-import "./covers.js?v=9";
-import { DATA } from "./data.js?v=9";
-import { initHero } from "./doll.js?v=9";
-import { initTrail, burstAt, confettiBurst } from "./fx.js?v=9";
+import "./covers.js?v=10";
+import { DATA } from "./data.js?v=10";
+import { initHero } from "./doll.js?v=10";
+import { initTrail, burstAt, confettiBurst } from "./fx.js?v=10";
+import { initMusic } from "./music.js?v=10";
 
 const $ = (id) => document.getElementById(id);
 const WEIGHTS = { UR: 1, SSR: 3, SR: 8, R: 12 };
@@ -296,6 +297,7 @@ async function boot() {
   });
 
   loadDiscord();
+  initMusic($("music-btn"));
   buildShelves();
   wireGacha();
 

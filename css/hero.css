@@ -52,3 +52,21 @@ html,body{overflow-x:clip}
   .hero.scrolly #doll-canvas{position:fixed;inset:0;width:100vw;height:100vh;z-index:0}
   .page>section:not(.hero){margin-right:min(26vw,380px)}
 }
+/* music toggle */
+.music-btn{
+  position:fixed;left:18px;bottom:18px;z-index:20;display:inline-flex;align-items:center;gap:.5rem;
+  padding:.5rem .9rem .5rem .6rem;border-radius:999px;font-weight:800;font-size:.85rem;
+  color:var(--deep,#d65c88);background:rgba(255,250,247,.92);border:2px solid #fff;
+  box-shadow:0 0 0 2px var(--pink,#ffc9d6),0 4px 0 var(--pink,#ffc9d6);
+}
+.music-btn .mb-heart{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--pink,#ffc9d6);color:#fff;font-size:1rem}
+.music-btn.playing .mb-heart{background:var(--deep,#d65c88);animation:beat 1s ease-in-out infinite}
+.music-btn .mb-bars{display:inline-flex;align-items:flex-end;gap:2px;height:14px}
+.music-btn .mb-bars i{width:3px;height:4px;border-radius:2px;background:currentColor;opacity:.5}
+.music-btn.playing .mb-bars i{opacity:1;animation:bar .9s ease-in-out infinite}
+.music-btn.playing .mb-bars i:nth-child(2){animation-delay:-.3s}
+.music-btn.playing .mb-bars i:nth-child(3){animation-delay:-.6s}
+.music-btn.playing .mb-bars i:nth-child(4){animation-delay:-.15s}
+@keyframes bar{50%{height:14px}}
+@keyframes beat{0%,100%{transform:scale(1)}15%{transform:scale(1.18)}30%{transform:scale(1)}45%{transform:scale(1.12)}}
+@media (max-width:760px){.music-btn .mb-label{display:none}.music-btn{left:12px;bottom:12px;padding:.45rem .6rem}}

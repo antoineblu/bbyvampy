@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildStand, TOP } from './stand.js?v=9';
+import { buildStand, TOP } from './stand.js?v=10';
 
 // Her face lies along model ±X; R_y(-90°) sends +X to +Z, so -π/2 faces her forward — flip sign if QA sees her back.
 export const FACE_YAW = -Math.PI / 2;
