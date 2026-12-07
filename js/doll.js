@@ -160,14 +160,44 @@ function fitCanvas(renderer, camera) {
 }
 
 const DOLL_H = 2.0;
-// Where her face sits, as fractions of the doll height (tuned on doll-hq.glb).
-const FACE = { y: 0.86, h: 0.2 };
-const clamp01 = (v) => Math.min(1, Math.max(0, v));
-const smooth = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
-const lerp = (a, b, t) => a + (b - a) * t;
+const REST_YAW = 0.32; // a gentle three-quarter turn, like a figure on a shelf
 
-// Scroll-driven hero: face close-up -> full figure on her stand -> slides aside for the card.
-// The scroll progress comes from the closest .hero section; it publishes --reveal (0..1) on it.
+// Centre of the soles (x, z) and the back of the skirt (z), in the model's parent space.
+function measure(model) {
+  model.updateMatrixWorld(true);
+  const v = new THREE.Vector3();
+  let fx0 = Infinity, fx1 = -Infinity, fz0 = Infinity, fz1 = -Infinity, back = Infinity;
+  model.traverse((o) => {
+    if (!o.isMesh) return;
+    const pos = o.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i += 3) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+      if (v.y < DOLL_H * 0.035) {
+        fx0 = Math.min(fx0, v.x); fx1 = Math.max(fx1, v.x);
+        fz0 = Math.min(fz0, v.z); fz1 = Math.max(fz1, v.z);
+      } else if (v.y > DOLL_H * 0.55 && v.y < DOLL_H * 0.6) back = Math.min(back, v.z);
+    }
+  });
+  return { x: (fx0 + fx1) / 2, z: (fz0 + fz1) / 2, back };
+}
+
+// A clear pink support rod from the stand up behind her skirt, like real figures have.
+function supportRod(x, z, h) {
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: 0xffb3c7, roughness: 0.08, transmission: 0.5, thickness: 0.03, ior: 1.49,
+    clearcoat: 1, transparent: true, opacity: 0.85,
+  });
+  const g = new THREE.Group();
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, h, 20), mat);
+  rod.position.set(x, h / 2, z);
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 24), mat);
+  cup.position.set(x, 0.01, z);
+  g.add(rod, cup);
+  return g;
+}
+
+// Hero: the figure on her stand, framed in the space left of the profile card.
+// Drag (mouse or touch) turns figure and stand together; she eases back to her pose.
 export async function initHero(canvas) {
   let renderer;
   try {
@@ -176,6 +206,7 @@ export async function initHero(canvas) {
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   } catch { showFallback(); return { setReducedMotion() {} }; }
   const section = canvas.closest('.hero') || document.body;
+  const card = section.querySelector('.hero-card');
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 60);
@@ -183,84 +214,69 @@ export async function initHero(canvas) {
   softLight(scene, true);
   scene.traverse((o) => { if (o.isDirectionalLight) o.intensity *= 0.55; if (o.isHemisphereLight) o.intensity = 0.6; });
   scene.environmentIntensity = 0.5;
-  scene.add(buildStand(THREE, maxAniso));
 
+  const figure = new THREE.Group(); // stand + doll turn as one piece
+  scene.add(figure);
+  figure.add(buildStand(THREE, maxAniso));
   const rig = new THREE.Group();
   rig.position.y = TOP; // soles rest exactly on the plate
-  scene.add(rig);
+  figure.add(rig);
   let model = null;
   for (const url of HERO_URLS) {
     try { model = await load(newLoader(), url); break; } catch { /* next */ }
   }
   try {
-    rig.add(prepModel(model || await load(newLoader(), FALLBACK_URL), DOLL_H, maxAniso, model ? FACE_YAW : 0));
+    model = prepModel(model || await load(newLoader(), FALLBACK_URL), DOLL_H, maxAniso, model ? FACE_YAW : 0);
+    rig.add(model);
   } catch { showFallback(); return { setReducedMotion() {} }; }
+  // stand her soles in the middle of the stand, not her hair/skirt bounding box
+  const m = measure(model);
+  model.position.x -= m.x;
+  model.position.z -= m.z;
+  if (Number.isFinite(m.back)) figure.add(supportRod(0, m.back - m.z + 0.03, TOP + DOLL_H * 0.57));
 
   const sparkles = makeSparkles(scene, 60, 2.6);
   sparkles.points.position.y = 0.2;
   let reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // scroll progress, smoothed
-  let target = 0, prog = 0;
-  function readScroll() {
-    const r = section.getBoundingClientRect();
-    const span = Math.max(1, r.height - window.innerHeight);
-    target = clamp01(-r.top / span);
-  }
-  window.addEventListener('scroll', readScroll, { passive: true });
-  window.addEventListener('resize', readScroll);
-  readScroll();
-  prog = target;
-
-  // drag to turn her a little; she eases back
   let dragYaw = 0, dragging = false, lastX = 0;
   canvas.addEventListener('pointerdown', (e) => {
-    if (e.pointerType !== 'mouse') return; // touch keeps page scrolling
     dragging = true; lastX = e.clientX;
     try { canvas.setPointerCapture(e.pointerId); } catch { /* noop */ }
   });
-  window.addEventListener('pointermove', (e) => {
+  canvas.addEventListener('pointermove', (e) => {
     if (!dragging) return;
-    dragYaw = Math.max(-0.9, Math.min(0.9, dragYaw + (e.clientX - lastX) * 0.008));
+    dragYaw = Math.max(-1.1, Math.min(1.1, dragYaw + (e.clientX - lastX) * 0.008));
     lastX = e.clientX;
   });
-  window.addEventListener('pointerup', () => { dragging = false; });
+  const stop = () => { dragging = false; };
+  canvas.addEventListener('pointerup', stop);
+  canvas.addEventListener('pointercancel', stop);
   canvas.addEventListener('dblclick', () => sparkles.burst(1));
 
-  const look = new THREE.Vector3();
-  function place(p, t) {
-    const zoom = smooth(0.02, 0.62, p);
-    const slide = smooth(0.58, 0.92, p);
-    section.style.setProperty('--reveal', slide.toFixed(3));
-    section.dataset.card = slide > 0.5 ? 'on' : 'off';
-    section.style.setProperty('--intro', (1 - smooth(0, 0.08, p)).toFixed(3));
+  const center = new THREE.Vector3(0, (DOLL_H + TOP) / 2, 0);
+  function frameHero() {
+    const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
     const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
-    const a = camera.aspect;
-    const narrow = a < 0.9;
-    // close: the face fills the frame; far: whole figure + stand with air around it
-    const faceY = DOLL_H * FACE.y + TOP;
-    // never blow the head up past ~520 css px: the source texture has no more detail than that
-    const hPx = renderer.domElement.clientHeight || 800;
-    const faceHalf = Math.max(DOLL_H * FACE.h * (narrow ? 0.55 : 0.6), (DOLL_H * FACE.h * hPx) / (2 * 520));
-    const dNear = Math.max(faceHalf / tanV, (faceHalf * 0.9) / (tanV * a));
-    const allHalf = (DOLL_H + TOP) / 2 * (narrow ? 1.32 : 1.22);
-    const dFar = Math.max(allHalf / tanV, 0.62 / (tanV * a));
-    const dist = Math.exp(lerp(Math.log(dNear), Math.log(dFar), zoom));
-    const y = lerp(faceY, (DOLL_H + TOP) / 2 - 0.06 + (narrow ? -0.12 : 0), zoom);
-    // slide: desktop moves her to the left third; phones lift her up so the card sits below
-    const halfW = dist * tanV * a;
-    const dx = narrow ? 0 : halfW * 0.45 * slide;
-    const dy = narrow ? dist * tanV * 0.08 * slide : 0;
-    look.set(dx, y + dy, 0);
-    camera.position.set(dx, y + dy + lerp(0, 0.18, zoom), dist);
-    camera.lookAt(look);
-    rig.rotation.y = lerp(0.12, 0.42, zoom) - slide * 0.12 + dragYaw + (reduced ? 0 : Math.sin(t * 0.5) * 0.04);
+    // free area: everything left of the card when it sits beside the canvas
+    const cr = card?.getBoundingClientRect(), kr = canvas.getBoundingClientRect();
+    const beside = cr && cr.width && cr.top < kr.bottom - 80 && cr.left > kr.left + w * 0.4;
+    const areaW = beside ? cr.left - kr.left : w;
+    const half = (DOLL_H + TOP) / 2 * 1.24;
+    const stand = 0.75; // stand half-diagonal, plus some air
+    const dist = Math.max(half / tanV, stand / (tanV * (areaW / h)));
+    const ndcX = (areaW / 2) / w * 2 - 1;
+    const dx = -ndcX * dist * tanV * camera.aspect;
+    camera.position.set(center.x + dx, center.y + 0.12, center.z + dist);
+    camera.lookAt(center.x + dx, center.y - 0.1, center.z);
   }
 
   let visible = true;
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; }, { threshold: 0 }).observe(canvas);
-  fitCanvas(renderer, camera);
-  new ResizeObserver(() => { fitCanvas(renderer, camera); readScroll(); }).observe(canvas);
+  const refit = () => { fitCanvas(renderer, camera); frameHero(); };
+  refit();
+  new ResizeObserver(refit).observe(canvas);
+  if (card) new ResizeObserver(refit).observe(card);
   const clock = new THREE.Clock();
   let first = true;
   function frame() {
@@ -268,9 +284,8 @@ export async function initHero(canvas) {
     const dt = Math.min(clock.getDelta(), 0.05);
     if (!visible) return;
     const t = clock.elapsedTime;
-    prog += (target - prog) * (reduced ? 1 : Math.min(1, dt * 7));
-    if (!dragging) dragYaw *= 1 - Math.min(1, dt * 2.5);
-    place(prog, t);
+    if (!dragging) dragYaw *= 1 - Math.min(1, dt * 2.2);
+    figure.rotation.y = REST_YAW + dragYaw + (reduced ? 0 : Math.sin(t * 0.5) * 0.04);
     if (!reduced) sparkles.tick(t, dt);
     renderer.render(scene, camera);
     if (first) { first = false; hideLoading(); }

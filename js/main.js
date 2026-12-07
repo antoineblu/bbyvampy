@@ -275,9 +275,11 @@ async function boot() {
   buildShelves();
   wireGacha();
 
-  const now = $("now-reading");
-  if (now && DATA.profile?.nowReading)
-    now.textContent = `now reading: ${DATA.profile.nowReading} ♡ `.repeat(4);
+  document.querySelectorAll(".links [data-link]").forEach((a) => {
+    const url = DATA.profile?.links?.[a.dataset.link];
+    if (url) a.href = url;
+    else { a.classList.add("soon"); a.removeAttribute("target"); a.title = "coming soon ♡"; a.addEventListener("click", (e) => e.preventDefault()); }
+  });
   $("loading")?.setAttribute("hidden", "");
 }
 

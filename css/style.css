@@ -32,7 +32,7 @@ button:active{transform:translateY(3px);box-shadow:inset 0 3px 0 rgba(255,255,25
 .strip.foot{margin-top:2.5rem}
 .strip p{margin:0}
 .page{position:relative;z-index:1;display:grid;gap:2.5rem;max-width:1280px;margin:1.2rem auto;padding:0 1.4rem}
-.page>*,.machine>*,#shelves>*,.label,.marquee{min-width:0}
+.page>*,.machine>*,#shelves>*,.label{min-width:0}
 .dollbox{
 background:var(--cream);border:3px solid var(--rose);border-radius:20px;
 padding:1.2rem;position:relative;outline:3px solid #fff;outline-offset:-7px;
@@ -67,11 +67,6 @@ border:2px solid #fff;box-shadow:0 2px 0 var(--pink);
 }
 #avatar{width:110px;height:110px;border-radius:50%;object-fit:cover;background:var(--blush);border:5px solid #fff;outline:3px solid var(--rose)}
 .handle{color:var(--deep);font-weight:bold;margin:.2em 0}
-.nowline{display:flex;gap:.5rem;align-items:center;margin:.7rem 0}
-#now-reading-cover{width:42px;height:42px;flex:none;border-radius:10px;object-fit:cover;background:var(--blush);border:3px solid #fff;outline:2px solid var(--rose)}
-#now-reading-cover[src=""],#now-reading-cover:not([src]){visibility:hidden}
-.marquee{flex:1;overflow:hidden;white-space:nowrap;background:var(--blush);color:var(--deep);border-radius:999px;padding:.35rem .2rem;border:2px solid #fff}
-.marquee span{display:inline-block;padding-left:.5em;animation:ribbon 18s linear infinite;will-change:transform}
 @keyframes ribbon{to{transform:translateX(-50%)}}
 .btnrow{display:flex;gap:.6rem;justify-content:center;flex-wrap:wrap}
 #compare-btn{background:var(--pink);color:var(--cocoa);text-shadow:none}

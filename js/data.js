@@ -2,8 +2,8 @@ export const DATA = {
   profile: {
     name: "bbyvampy",
     handle: "@bbyvampy",
-    nowReading: "Itsuka na Oyako de wa Arimasu",
-    nowReadingCover: "",
+    // paste the full profile URLs here; an empty one stays a placeholder
+    links: { spotify: "", tiktok: "", instagram: "" },
     status: "currently: sleepy, do not disturb ☾",
   },
   shelves: [

@@ -46,19 +46,9 @@ function fillCard(card) {
   card.dataset.coverFilled = title;
 }
 
-function fillNowReading() {
-  const nr = document.getElementById("now-reading-cover");
-  if (!nr || nr.dataset.coverFilled) return;
-  const src = DATA.profile?.nowReadingCover;
-  if (!isURL(src)) return;
-  show(nr, src);
-  nr.dataset.coverFilled = "1";
-}
-
 export function refreshCovers() {
   if (typeof document === "undefined") return;
   document.querySelectorAll("article.sticker[data-title]").forEach(fillCard);
-  fillNowReading();
 }
 
 if (typeof document !== "undefined") {
