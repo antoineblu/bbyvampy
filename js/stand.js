@@ -48,7 +48,7 @@ export function buildStand(THREE, maxAniso = 8) {
     roundedSlab(THREE, W, W, PLINTH, 0.12),
     new THREE.MeshPhysicalMaterial({
       color: 0xff9fb7, roughness: 0.28, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.12,
-      sheen: 0.4, sheenColor: 0xffd3df,
+      sheen: 0.4, sheenColor: 0xffd3df, emissive: 0xff9fb7, emissiveIntensity: 0.22,
     }),
   );
   plinth.receiveShadow = true;

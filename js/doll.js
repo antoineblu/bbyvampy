@@ -38,7 +38,15 @@ function prepModel(obj, targetHeight, maxAniso, yaw = 0) {
     o.castShadow = true;
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     for (const m of mats) {
-      if (m && m.map) { m.map.colorSpace = THREE.SRGBColorSpace; m.map.anisotropy = maxAniso; }
+      if (!m || !m.map) continue;
+      m.map.colorSpace = THREE.SRGBColorSpace;
+      m.map.anisotropy = maxAniso;
+      // Tripo bakes the shading into the colour map. Its normal and metal maps only add
+      // lumpy noise, so render it like a painted figure: matte, partly self-lit.
+      m.normalMap = null; m.metalnessMap = null; m.roughnessMap = null;
+      m.metalness = 0; m.roughness = 0.9;
+      m.emissiveMap = m.map; m.emissive = new THREE.Color(1, 1, 1); m.emissiveIntensity = 0.42;
+      m.needsUpdate = true;
     }
   });
   return obj;
@@ -173,6 +181,8 @@ export async function initHero(canvas) {
   const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 60);
   addEnv(scene, renderer);
   softLight(scene, true);
+  scene.traverse((o) => { if (o.isDirectionalLight) o.intensity *= 0.55; if (o.isHemisphereLight) o.intensity = 0.6; });
+  scene.environmentIntensity = 0.5;
   scene.add(buildStand(THREE, maxAniso));
 
   const rig = new THREE.Group();
@@ -229,7 +239,9 @@ export async function initHero(canvas) {
     const narrow = a < 0.9;
     // close: the face fills the frame; far: whole figure + stand with air around it
     const faceY = DOLL_H * FACE.y + TOP;
-    const faceHalf = DOLL_H * FACE.h * (narrow ? 0.55 : 0.6);
+    // never blow the head up past ~520 css px: the source texture has no more detail than that
+    const hPx = renderer.domElement.clientHeight || 800;
+    const faceHalf = Math.max(DOLL_H * FACE.h * (narrow ? 0.55 : 0.6), (DOLL_H * FACE.h * hPx) / (2 * 520));
     const dNear = Math.max(faceHalf / tanV, (faceHalf * 0.9) / (tanV * a));
     const allHalf = (DOLL_H + TOP) / 2 * (narrow ? 1.32 : 1.22);
     const dFar = Math.max(allHalf / tanV, 0.62 / (tanV * a));
