@@ -1,7 +1,7 @@
-import "./covers.js";
-import { DATA } from "./data.js";
-import { initHero } from "./doll.js";
-import { initTrail, burstAt, confettiBurst } from "./fx.js";
+import "./covers.js?v=8";
+import { DATA } from "./data.js?v=8";
+import { initHero } from "./doll.js?v=8";
+import { initTrail, burstAt, confettiBurst } from "./fx.js?v=8";
 
 const $ = (id) => document.getElementById(id);
 const WEIGHTS = { UR: 1, SSR: 3, SR: 8, R: 12 };
