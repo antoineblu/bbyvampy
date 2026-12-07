@@ -1,7 +1,7 @@
-import "./covers.js?v=8";
-import { DATA } from "./data.js?v=8";
-import { initHero } from "./doll.js?v=8";
-import { initTrail, burstAt, confettiBurst } from "./fx.js?v=8";
+import "./covers.js?v=9";
+import { DATA } from "./data.js?v=9";
+import { initHero } from "./doll.js?v=9";
+import { initTrail, burstAt, confettiBurst } from "./fx.js?v=9";
 
 const $ = (id) => document.getElementById(id);
 const WEIGHTS = { UR: 1, SSR: 3, SR: 8, R: 12 };
@@ -250,6 +250,29 @@ function wireGacha() {
   });
 }
 
+// Live name, icon and member counts from Discord's public invite endpoint (CORS-enabled).
+// The card ships with static values, so a failed fetch just leaves those.
+async function loadDiscord() {
+  const code = DATA.profile?.discord?.invite;
+  if (!code) return;
+  try {
+    const r = await fetch(`https://discord.com/api/v9/invites/${code}?with_counts=true`);
+    if (!r.ok) return;
+    const j = await r.json();
+    const g = j.guild || {};
+    if (g.name) $("dc-name").textContent = g.name;
+    if (g.icon) {
+      const ext = g.icon.startsWith("a_") ? "gif" : "png";
+      $("dc-icon").src = `https://cdn.discordapp.com/icons/${g.id}/${g.icon}.${ext}?size=128`;
+    }
+    const n = (v) => Number(v).toLocaleString("en");
+    if (j.approximate_presence_count != null) $("dc-online").textContent = `${n(j.approximate_presence_count)} online`;
+    if (j.approximate_member_count != null) $("dc-members").textContent = `${n(j.approximate_member_count)} members`;
+  } catch {
+    /* keep the static card */
+  }
+}
+
 async function boot() {
   initTrail($("trail"));
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -272,6 +295,7 @@ async function boot() {
     });
   });
 
+  loadDiscord();
   buildShelves();
   wireGacha();
 

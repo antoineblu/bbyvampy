@@ -1,4 +1,4 @@
-import { DATA } from "./data.js?v=8";
+import { DATA } from "./data.js?v=9";
 
 const CACHE_KEY = "bbyvampy:covers:v1";
 

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildStand, TOP } from './stand.js?v=8';
+import { buildStand, TOP } from './stand.js?v=9';
 
 // Her face lies along model ±X; R_y(-90°) sends +X to +Z, so -π/2 faces her forward — flip sign if QA sees her back.
 export const FACE_YAW = -Math.PI / 2;
@@ -160,6 +160,8 @@ function fitCanvas(renderer, camera) {
 }
 
 const DOLL_H = 2.0;
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
+const lerp = (a, b, t) => a + (b - a) * t;
 const REST_YAW = 0.32; // a gentle three-quarter turn, like a figure on a shelf
 
 // Centre of the soles (x, z) and the back of the skirt (z), in the model's parent space.
@@ -196,7 +198,8 @@ function supportRod(x, z, h) {
   return g;
 }
 
-// Hero: the figure on her stand, framed in the space left of the profile card.
+// Hero: the figure on her stand, framed in the space left of the profile card. On desktop the
+// canvas is fixed, and scrolling walks her to the right of the content, a bit smaller, facing it.
 // Drag (mouse or touch) turns figure and stand together; she eases back to her pose.
 export async function initHero(canvas) {
   let renderer;
@@ -255,20 +258,37 @@ export async function initHero(canvas) {
   canvas.addEventListener('dblclick', () => sparkles.burst(1));
 
   const center = new THREE.Vector3(0, (DOLL_H + TOP) / 2, 0);
+  const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+  const HALF = (DOLL_H + TOP) / 2 * 1.24;
+  const STAND_R = 0.75; // stand half-diagonal, plus some air
+  // A framing puts the figure in the horizontal band [l, r] (canvas px) at a size set by half.
+  const fit = (l, r, half, w, h) => ({
+    dist: Math.max(half / tanV, STAND_R / (tanV * (Math.max(80, r - l) / h))),
+    ndc: ((l + r) / 2) / w * 2 - 1,
+  });
+  let start = { dist: 5, ndc: 0 }, end = start, scrollMode = false;
   function frameHero() {
     const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
-    const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
-    // free area: everything left of the card when it sits beside the canvas
-    const cr = card?.getBoundingClientRect(), kr = canvas.getBoundingClientRect();
-    const beside = cr && cr.width && cr.top < kr.bottom - 80 && cr.left > kr.left + w * 0.4;
-    const areaW = beside ? cr.left - kr.left : w;
-    const half = (DOLL_H + TOP) / 2 * 1.24;
-    const stand = 0.75; // stand half-diagonal, plus some air
-    const dist = Math.max(half / tanV, stand / (tanV * (areaW / h)));
-    const ndcX = (areaW / 2) / w * 2 - 1;
-    const dx = -ndcX * dist * tanV * camera.aspect;
+    const kr = canvas.getBoundingClientRect();
+    // start: everything left of the card when it sits beside the figure
+    const cr = card?.getBoundingClientRect();
+    const beside = cr && cr.width && cr.left > kr.left + w * 0.4;
+    start = fit(0, beside ? cr.left - kr.left : w, HALF, w, h);
+    // after scrolling (desktop, fixed canvas): the free strip right of the content, a bit smaller
+    scrollMode = getComputedStyle(canvas).position === 'fixed';
+    const content = section.parentElement?.querySelector(':scope > section:not(.hero)');
+    const right = content ? content.getBoundingClientRect().right - kr.left + 10 : w * 0.7;
+    end = scrollMode ? fit(right, w, HALF * 1.3, w, h) : start;
+  }
+  let prog = 0;
+  const scrollTarget = () => (scrollMode ? clamp01(window.scrollY / Math.max(1, section.offsetHeight * 0.7)) : 0);
+  function place(p) {
+    const k = p * p * (3 - 2 * p);
+    const dist = Math.exp(lerp(Math.log(start.dist), Math.log(end.dist), k));
+    const dx = -lerp(start.ndc, end.ndc, k) * dist * tanV * camera.aspect;
     camera.position.set(center.x + dx, center.y + 0.12, center.z + dist);
     camera.lookAt(center.x + dx, center.y - 0.1, center.z);
+    return k;
   }
 
   let visible = true;
@@ -277,6 +297,7 @@ export async function initHero(canvas) {
   refit();
   new ResizeObserver(refit).observe(canvas);
   if (card) new ResizeObserver(refit).observe(card);
+  prog = scrollTarget();
   const clock = new THREE.Clock();
   let first = true;
   function frame() {
@@ -284,8 +305,11 @@ export async function initHero(canvas) {
     const dt = Math.min(clock.getDelta(), 0.05);
     if (!visible) return;
     const t = clock.elapsedTime;
+    prog += (scrollTarget() - prog) * (reduced ? 1 : Math.min(1, dt * 6));
+    const k = place(prog);
     if (!dragging) dragYaw *= 1 - Math.min(1, dt * 2.2);
-    figure.rotation.y = REST_YAW + dragYaw + (reduced ? 0 : Math.sin(t * 0.5) * 0.04);
+    // she turns from the card (right) to the content on the left as you scroll
+    figure.rotation.y = lerp(REST_YAW, -0.62, k) + dragYaw + (reduced ? 0 : Math.sin(t * 0.5) * 0.04);
     if (!reduced) sparkles.tick(t, dt);
     renderer.render(scene, camera);
     if (first) { first = false; hideLoading(); }
